@@ -303,3 +303,25 @@ python3 anti-ai-slop-ui/scripts/slop_checker.py --verbose <HTML 或 CSS 檔案>
 1. 用 `self_check.py` 檢查範例專案，並執行範例專案的測試；執行各 skill 內附的測試（含排程打包各種資料庫組合範本、人員權限與 `anti-ai-slop-ui` 掃描器測試）。
 2. 確認 `SKILL.md` 的格式。
 3. 打包並發佈新的 Release。
+
+---
+
+# service-heartbeat-contract（服務心跳 API 約定 skill）
+
+規範各系統給 CIMSENTRY 服務監測系統呼叫的心跳 API：只規定語意與行為（免 token、能判斷死活、`status`／`version`／`lastSuccess`、2 秒內回應、不洩漏資訊、唯讀），欄位名稱與路徑可彈性，由 CIMSENTRY 設定對應。
+
+```text
+service-heartbeat-contract/
+├─ SKILL.md                      約定內容、工作流程、實作範例
+└─ scripts/check_heartbeat.py    檢查腳本（只用 Python 標準函式庫）
+```
+
+```bash
+# 對執行中的心跳 API 做實際檢查；欄位名稱不同時用 --map 指定
+python service-heartbeat-contract/scripts/check_heartbeat.py <網址> [--map status=data.state version=data.ver lastSuccess=data.last_ok]
+
+# 靜態找出專案裡的心跳路由與登入檢查
+python service-heartbeat-contract/scripts/check_heartbeat.py --static <專案資料夾>
+```
+
+安裝方式與其他 skill 相同（放進專案的 `.claude/skills/` 或使用者資料夾）。
