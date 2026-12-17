@@ -1,0 +1,274 @@
+{
+  "module": "web",
+  "label": "網站（IIS）",
+  "entries": [
+    {
+      "id": "web-error-page",
+      "title": "打開網址看到 IIS 的錯誤頁（502／500／503）",
+      "symptom": "瀏覽器顯示白底的 IIS 錯誤頁（HTTP 502.x、500.x 或 503），不是系統自己的畫面；通常整個網站都打不開。",
+      "kw": ["502", "500", "503", "IIS", "錯誤頁", "打不開", "HttpPlatformHandler", "整站"],
+      "sev": "high",
+      "touch": ["iis", "web"],
+      "first": [
+        { "t": "先確認是整站壞掉，還是只有某一頁：直接打開健康檢查。", "c": "Invoke-WebRequest 'https://{{host}}{{prefix}}/health' -UseBasicParsing | Select-Object StatusCode, Content" },
+        { "t": "看網站 log 的最後 60 行，找最後一次啟動前後有沒有錯誤。", "c": "Get-Content '{{logdir}}\\{{weblog}}' -Tail 60" }
+      ],
+      "causes": [
+        {
+          "id": "startup-guard",
+          "t": "程式啟動被設定防呆擋下來（設定檔缺項或不符正式環境）",
+          "p": "高",
+          "sig": "log 的最後幾行是設定錯誤的訊息，之後就沒有新的紀錄；常見於剛改過 .env 或剛換版本之後。",
+          "chk": { "t": "只列出設定檔裡有哪些項目名稱（不顯示值），對照「目錄與設定」章節的項目表，看有沒有缺項。正式環境的防呆通常包含：AUTH_MODE 必須是 ad、SECRET_KEY 至少 32 字元、AD_SERVER 要有值。", "c": "Get-Content '{{configfile}}' | Where-Object { $_ -match '^\\s*[A-Z][A-Z0-9_]*=' } | ForEach-Object { ($_ -split '=')[0] }" },
+          "fix": [
+            { "t": "用有權限的帳號開啟設定檔，補上缺的項目（項目清單見「目錄與設定」章節）。設定檔含密碼，不要截圖、不要貼到聊天。", "c": "notepad '{{configfile}}'" },
+            { "t": "存檔後重啟網站（回收 AppPool），見「緊急操作」。" }
+          ],
+          "own": "self",
+          "avoid": "不要為了讓它啟動而把 AUTH_MODE 改成 mock 或 off：正式環境會變成沒有登入保護。",
+          "verify": "健康檢查回 200，log 出現新的啟動紀錄。",
+          "ref": "ops-restart-web"
+        },
+        {
+          "id": "after-release",
+          "t": "剛升級完才壞：新版本本身有問題或套件沒裝好",
+          "p": "高",
+          "sig": "壞掉的時間點剛好在升級之後；log 或事件檢視器有 ModuleNotFoundError／ImportError／SyntaxError。",
+          "chk": { "t": "比對目前版本與出問題的時間，並到 log 搜尋載入錯誤。", "c": "Select-String -Path '{{logdir}}\\*.log' -Pattern 'ModuleNotFoundError|ImportError|SyntaxError' | Select-Object -Last 5" },
+          "fix": [
+            { "t": "不要在伺服器上手動 pip install——環境是部署助手依 requirements.lock 重建的，手動裝的東西下次升級就消失。" },
+            { "t": "先回滾到上一個版本讓使用者能用，再把故障資料包交給開發。" }
+          ],
+          "own": "self",
+          "avoid": "不要直接修改 releases 底下的程式檔——程式目錄視為唯讀，下次升級會被覆蓋，也會讓線上版本與版本控制不一致。",
+          "verify": "/version 顯示回滾後的版本，健康檢查回 200。",
+          "ref": "ops-rollback"
+        },
+        {
+          "id": "apppool-stuck",
+          "t": "AppPool 卡住，或被回收後 Python 程序沒有重新起來",
+          "p": "中",
+          "sig": "健康檢查時好時壞；閒置一陣子之後第一次開很久；log 有一段時間完全沒有紀錄。",
+          "chk": { "t": "找出本系統的 AppPool 與實體路徑，確認指向 current。", "c": "Import-Module WebAdministration; Get-WebApplication | Where-Object { $_.path -eq '{{prefix}}' } | Select-Object path, applicationPool, PhysicalPath" },
+          "fix": [
+            { "t": "回收該 AppPool（把上一步查到的 applicationPool 名稱填進去）。", "c": "Restart-WebAppPool -Name '<applicationPool 名稱>'" }
+          ],
+          "own": "self",
+          "verify": "健康檢查回 200。",
+          "ref": "ops-restart-web"
+        },
+        {
+          "id": "iis-site-stopped",
+          "t": "IIS 站台或網站服務本身停了",
+          "p": "低",
+          "sig": "連本機其他網站也打不開，或 IIS 管理員裡站台是停止狀態。",
+          "chk": { "t": "確認 IIS 服務與站台狀態。", "c": "Get-Service W3SVC; Import-Module WebAdministration; Get-Website | Select-Object Name, State" },
+          "fix": [
+            { "t": "若是 W3SVC 停了，通知伺服器管理者；站台停止則由有權限的人在 IIS 管理員啟動。" }
+          ],
+          "own": "infra",
+          "verify": "站台狀態為 Started，健康檢查回 200。"
+        }
+      ],
+      "esc": "以上都不符合，或回滾後仍然打不開：先執行「收集故障資料包」，再聯絡開發。"
+    },
+    {
+      "id": "web-404-prefix",
+      "title": "頁面打得開，但連結、圖片、樣式或轉址跑到錯誤的網址（404）",
+      "symptom": "首頁正常，點某個連結或載入圖片、樣式、API 時 404，或登入後被轉到網站根目錄 `/` 而不是 `{{prefix}}/`。",
+      "kw": ["404", "子路徑", "URL_PREFIX", "連結", "轉址", "靜態檔", "樣式", "圖片"],
+      "sev": "mid",
+      "touch": ["iis", "web"],
+      "first": [
+        { "t": "記下出錯的完整網址，看它有沒有帶 `{{prefix}}`。沒帶 → 程式把路徑寫死成以 `/` 開頭。" }
+      ],
+      "causes": [
+        {
+          "id": "hardcoded-path",
+          "t": "程式（前端或後端）寫死了以 `/` 開頭的路徑，沒有帶系統的子路徑",
+          "p": "高",
+          "sig": "錯誤網址是 `https://{{host}}/xxx` 而不是 `https://{{host}}{{prefix}}/xxx`；只有特定頁面或功能出錯。",
+          "chk": { "t": "在瀏覽器開發者工具的 Network 分頁，看失敗請求的網址。" },
+          "fix": [
+            { "t": "這是程式問題：整個系統掛在 `{{prefix}}` 底下，所有連結、靜態檔、轉址都要由框架產生（url_for／reverse 等），不能寫死。把失敗網址與出錯頁面交給開發修正。" }
+          ],
+          "own": "dev",
+          "avoid": "不要在 IIS 加轉址規則來「救」——會掩蓋問題，之後換版更難查。"
+        },
+        {
+          "id": "prefix-mismatch",
+          "t": "IIS 子應用程式的路徑與系統設定的 URL_PREFIX 不一致",
+          "p": "低",
+          "sig": "整個系統所有頁面都 404，或所有連結都多／少一層路徑；通常發生在剛搬站或剛改站台名稱之後。",
+          "chk": { "t": "對照 IIS 子應用程式路徑與預期的 `{{prefix}}`。", "c": "Import-Module WebAdministration; Get-WebApplication | Select-Object path, applicationPool, PhysicalPath" },
+          "fix": [
+            { "t": "子應用程式路徑與 URL_PREFIX 由部署助手一起設定，不要單獨手改其中一邊；請用部署助手重新部署本系統，或聯絡負責部署的人。" }
+          ],
+          "own": "infra",
+          "verify": "`{{prefix}}/health` 回 200，頁面連結都帶 `{{prefix}}`。"
+        }
+      ],
+      "esc": "確認不是上面兩種：收集故障資料包（附上出錯網址），聯絡開發。"
+    },
+    {
+      "id": "web-old-version",
+      "title": "升級後，畫面或 /version 還是舊版",
+      "symptom": "已經部署新版本，但 `{{prefix}}/version` 顯示舊的版本號，或新功能沒出現。",
+      "kw": ["升級", "版本", "version", "舊版", "快取", "current", "部署失敗"],
+      "sev": "mid",
+      "touch": ["iis", "web"],
+      "first": [
+        { "t": "取得線上實際回報的版本。手冊產生時的版本是 {{version}}；若之後已升級，以 CHANGELOG 為準。", "c": "Invoke-WebRequest 'https://{{host}}{{prefix}}/version' -UseBasicParsing | Select-Object -ExpandProperty Content" },
+        { "t": "看 current 目前指向哪一個版本資料夾。", "c": "(Get-Item '{{root}}\\current').Target; Get-ChildItem '{{root}}\\releases' | Select-Object Name, LastWriteTime" }
+      ],
+      "causes": [
+        {
+          "id": "current-not-switched",
+          "t": "部署在中途失敗，current 還指向舊版本",
+          "p": "高",
+          "sig": "releases 底下已經有新版本資料夾，但 current 指向的是舊的。",
+          "chk": { "t": "比對上面兩個指令的結果。" },
+          "fix": [
+            { "t": "不要手動改 current。回到部署助手看這次部署的紀錄與失敗原因，修正後重新部署；線上版本在部署失敗時不受影響。" }
+          ],
+          "own": "dev",
+          "avoid": "不要手動把 current 指到沒有完整部署的版本資料夾（沒有 .venv 或資料庫尚未更新會直接起不來）。"
+        },
+        {
+          "id": "process-not-restarted",
+          "t": "current 已切換，但網站程序沒有重新啟動",
+          "p": "中",
+          "sig": "current 指向新版本，但 /version 還是舊的。",
+          "chk": { "t": "同上，/version 與 current 的版本不一致。" },
+          "fix": [
+            { "t": "回收 AppPool 讓 Python 程序重新載入。" }
+          ],
+          "own": "self",
+          "verify": "/version 與 current 指向的版本一致。",
+          "ref": "ops-restart-web"
+        },
+        {
+          "id": "browser-cache",
+          "t": "瀏覽器快取了舊的畫面（只有使用者端看到舊版）",
+          "p": "中",
+          "sig": "/version 已經是新版，但畫面是舊的；別人的電腦正常。",
+          "chk": { "t": "在該使用者的瀏覽器按 Ctrl+F5 強制重新整理，或用無痕視窗開。" },
+          "fix": [
+            { "t": "請使用者強制重新整理；仍然舊版時，請開發確認前端建置與檔名是否有 hash。" }
+          ],
+          "own": "self",
+          "verify": "強制重新整理後畫面是新版。"
+        }
+      ],
+      "esc": "版本與預期不符、又找不到原因：收集故障資料包（含 current 與 releases 的清單），聯絡部署負責人。"
+    },
+    {
+      "id": "web-slow",
+      "title": "網站很慢，或偶爾逾時",
+      "symptom": "頁面載入要好幾秒以上、操作後轉圈很久，或間歇性逾時；不是完全打不開。",
+      "kw": ["慢", "逾時", "timeout", "卡", "效能", "冷啟動", "AppPool"],
+      "sev": "mid",
+      "touch": ["iis", "web", "db"],
+      "first": [
+        { "t": "量一次健康檢查的回應時間。這支端點不查資料庫，慢的話問題在網站程序或主機本身。", "c": "Measure-Command { Invoke-WebRequest 'https://{{host}}{{prefix}}/health' -UseBasicParsing | Out-Null } | Select-Object TotalSeconds" },
+        { "t": "看主機資源：磁碟剩餘空間與吃最多 CPU 的程序。", "c": "Get-PSDrive -PSProvider FileSystem | Select-Object Name, Used, Free; Get-Process | Sort-Object CPU -Descending | Select-Object -First 8 Name, CPU, WS" }
+      ],
+      "causes": [
+        {
+          "id": "cold-start",
+          "t": "閒置一陣子後第一次請求特別慢（AppPool 回收後冷啟動）",
+          "p": "高",
+          "sig": "第一次慢、之後馬上正常；一段時間沒人用之後又發生。",
+          "chk": { "t": "連續打兩次健康檢查，比較第一次與第二次的秒數。" },
+          "fix": [
+            { "t": "這是 IIS 回收機制造成的常見現象，通常可接受。若使用者經常抱怨，記錄發生時段，請開發與伺服器管理者評估 AppPool 的閒置逾時設定。" }
+          ],
+          "own": "infra"
+        },
+        {
+          "id": "downstream-slow",
+          "t": "資料庫或外部系統回應慢，網站在等它",
+          "p": "中",
+          "sig": "健康檢查很快，但有查資料的頁面很慢；log 裡同一個請求的前後時間差很大。",
+          "chk": { "t": "到「疑難排除」找對應的資料庫或外部系統項目，先確認下游是否正常。" },
+          "fix": [
+            { "t": "網站本身沒有問題時，處理方向在下游：資料庫找 DBA，外部系統找該系統窗口。" }
+          ],
+          "own": "dba"
+        },
+        {
+          "id": "host-resource",
+          "t": "主機資源不足（磁碟滿、記憶體或 CPU 被占滿）",
+          "p": "中",
+          "sig": "上一步的磁碟剩餘接近 0，或某個程序長時間占滿 CPU。",
+          "chk": { "t": "看上面「先確認」的輸出。" },
+          "fix": [
+            { "t": "磁碟滿：先確認是不是 log 或暫存資料暴增（shared\\logs、shared\\data\\tmp），不要直接刪除，先回報負責人決定。其他資源問題通知伺服器管理者。" }
+          ],
+          "own": "infra",
+          "avoid": "不要為了騰空間直接刪 shared 底下的檔案——裡面有設定、狀態檔與使用者資料。"
+        },
+        {
+          "id": "long-request",
+          "t": "某個功能在請求中做長時間工作，佔住網站程序",
+          "p": "低",
+          "sig": "只有特定功能（匯出、批次處理）慢，而且在執行時其他人也變慢。",
+          "chk": { "t": "到 log 找該功能執行的起訖時間。" },
+          "fix": [
+            { "t": "依部署標準，長時間任務應該放到背景服務，不放在網站程序。把功能名稱與時間交給開發評估。" }
+          ],
+          "own": "dev"
+        }
+      ],
+      "esc": "找不到明確原因：收集故障資料包，記下發生時段與操作，聯絡開發。"
+    },
+    {
+      "id": "web-feature-500",
+      "title": "某個功能按下去出現「系統錯誤」，或 API 回 500",
+      "symptom": "網站整體正常，但特定操作失敗：畫面顯示錯誤、按鈕沒反應，或瀏覽器 Network 看到 500。",
+      "kw": ["500", "系統錯誤", "Traceback", "exception", "功能失敗", "API"],
+      "sev": "mid",
+      "touch": ["web", "db"],
+      "first": [
+        { "t": "記下發生時間、操作的帳號與步驟。然後到 log 找同一時間的錯誤與 Traceback。", "c": "Select-String -Path '{{logdir}}\\*.log' -Pattern 'Traceback|ERROR' -Context 0,12 | Select-Object -Last 3" }
+      ],
+      "causes": [
+        {
+          "id": "code-error",
+          "t": "程式錯誤（log 有 Traceback，且每次重現都一樣）",
+          "p": "高",
+          "sig": "log 裡有完整的 Traceback，最後一行指出錯誤種類（KeyError、TypeError…）。",
+          "chk": { "t": "把 Traceback 完整複製出來。" },
+          "fix": [
+            { "t": "這需要修改程式。把「發生時間、操作步驟、Traceback」交給開發；若剛升級，也可先回滾。" }
+          ],
+          "own": "dev",
+          "ref": "ops-rollback"
+        },
+        {
+          "id": "downstream-error",
+          "t": "下游（資料庫、外部系統）回錯誤，Traceback 的最後是連線或權限訊息",
+          "p": "中",
+          "sig": "Traceback 最後出現 connection、timeout、permission denied、401／403 之類。",
+          "chk": { "t": "依訊息到「疑難排除」找資料庫、AD 或外部系統對應的項目。" },
+          "fix": [
+            { "t": "先處理下游連線或權限，再重試原本的操作。" }
+          ],
+          "own": "dba"
+        },
+        {
+          "id": "bad-input",
+          "t": "只有特定資料或特定使用者會出錯（輸入或資料本身有問題）",
+          "p": "中",
+          "sig": "換一筆資料或換一個人就正常。",
+          "chk": { "t": "用相同步驟換一筆資料、或換另一個帳號重試。" },
+          "fix": [
+            { "t": "記下是哪一筆資料或哪個帳號，連同 Traceback 交給開發判斷是資料問題還是程式沒處理好。" }
+          ],
+          "own": "dev"
+        }
+      ],
+      "esc": "收集故障資料包，附上操作步驟與發生時間，聯絡開發。"
+    }
+  ]
+}

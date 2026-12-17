@@ -300,7 +300,7 @@ python3 anti-ai-slop-ui/scripts/slop_checker.py --verbose <HTML 或 CSS 檔案>
 
 規範或部署助手的規則改變時，同步更新這裡與 [IIS-deploy-assistant](https://github.com/jjaass9507/IIS-deploy-assistant) 裡的同一份 skill（`skills/python-iis-deploy-standard`）。推送到 `main` 後會自動：
 
-1. 用 `self_check.py` 檢查範例專案，並執行範例專案的測試；執行各 skill 內附的測試（含排程打包各種資料庫組合範本、人員權限與 `anti-ai-slop-ui` 掃描器測試）。
+1. 用 `self_check.py` 檢查範例專案，並執行範例專案的測試；執行各 skill 內附的測試（含排程打包各種資料庫組合範本、人員權限、`anti-ai-slop-ui` 掃描器與 `system-handover-manual` 的測試）。
 2. 確認 `SKILL.md` 的格式。
 3. 打包並發佈新的 Release。
 
@@ -325,3 +325,54 @@ python service-heartbeat-contract/scripts/check_heartbeat.py --static <專案資
 ```
 
 安裝方式與其他 skill 相同（放進專案的 `.claude/skills/` 或使用者資料夾）。
+
+---
+
+# system-handover-manual（接手手冊 skill）
+
+為**一個專案**產生**一份**「接手手冊」：單一檔案、可離線開啟的互動式 HTML。目的是系統異常時，不是原開發者的同事也能看懂系統在做什麼、判斷哪裡壞了、做安全的緊急處理，並知道該找誰。
+
+- **事實由腳本抽、不靠猜**：版本、背景服務、設定項目、網站端點、目錄與 log 位置、排程名稱與頻率，由 `extract_facts.py` 用 `ast` 讀專案（不執行專案程式、機密只留名稱）。
+- **人才知道的事由 Agent 訪談補**：系統用途、停擺影響、聯絡人、過去的故障案例。補不齊的標「待補」，手冊上會有醒目的提醒，`check_manual.py` 定稿檢查會擋下。
+- **涵蓋五種系統型態**：IIS 網站（`python-iis-deploy-standard`）、WinSW 背景服務、工作排程器的排程打包程式（`python-job-packaging`），以及資料庫、人員權限、Agent 串接、服務心跳等模組，依偵測到的程式載入對應的疑難排除。
+- **手冊內容**：可點擊的系統架構圖與流程圖（能用症狀反查會碰到哪些元件）、日常巡檢、依症狀逐項排除的疑難排除、緊急操作（重啟、停用、回滾、補跑，標風險與驗證方式）、接手檢核與聯絡升級路徑、程式地圖。
+- 視覺沿用 `anti-ai-slop-ui` 的 Style Seed；手冊不屬於部署包，輸出路徑由你決定。
+
+```text
+system-handover-manual/
+├─ SKILL.md                      七步工作流程與必須遵守的規則（Agent 先讀這份）
+├─ references/
+│  ├─ interview.md               訪談題目：哪些只有人才知道、怎麼問、答案填到哪
+│  └─ content-schema.md          content.json 全部欄位、可用變數、疑難排除條目格式
+├─ scripts/
+│  ├─ extract_facts.py           從專案抽事實 → facts.json（唯讀、只用標準函式庫）
+│  ├─ build_manual.py            facts + content + 知識庫 → 單檔 HTML
+│  └─ check_manual.py            定稿檢查：待補、引用、機密、與程式現況是否一致、離線
+└─ assets/
+   ├─ kb/                        內建知識庫（各型態系統共通的疑難排除、緊急操作、流程）
+   ├─ template/manual.html       手冊範本（樣式、圖、互動）
+   ├─ sample/                    範例：用部署規範的範例專案產生的完整手冊，可直接用瀏覽器打開
+   └─ tests/                     自測
+```
+
+安裝方式與其他 skill 相同（放進專案的 `.claude/skills/` 或使用者資料夾）。部署前請 Agent 一併產出手冊：
+
+> 這個專案要部署了，請用 system-handover-manual skill 產出接手手冊，放到 `D:\handover-manuals\<系統名>\`。你先抽事實，再一批一批問我業務與聯絡人的部分，不知道的我會說，你就留著待補。
+
+不透過 Agent 也可以直接執行（需要 Python 3.8 以上，只用標準函式庫）：
+
+```bash
+# 1. 抽事實（唯讀）
+python3 system-handover-manual/scripts/extract_facts.py <專案資料夾> -o <輸出資料夾>/facts.json
+# 2. 產生 content.json 初稿（每個「待補」就是一個要人回答的問題）
+python3 system-handover-manual/scripts/build_manual.py --facts <輸出資料夾>/facts.json --init-content <輸出資料夾>/content.json
+# 3. 填完 content.json 後建置
+python3 system-handover-manual/scripts/build_manual.py --facts <輸出資料夾>/facts.json --content <輸出資料夾>/content.json -o <輸出資料夾>/handover-manual.html
+# 4. 定稿檢查（草稿階段可加 --allow-pending）
+python3 system-handover-manual/scripts/check_manual.py <輸出資料夾>/handover-manual.html --facts <輸出資料夾>/facts.json
+```
+
+注意：
+
+- 手冊裡的 PowerShell 指令**沒有**在正式 Windows 主機上試過（產生它的環境不是 Windows Server）。請有權限的人在實際伺服器上逐條試過，**唯讀的先試**；重啟、停用、補跑、回滾等寫入類指令都標了風險，不要在正式環境首次演練。
+- 手冊是某一版本的快照。**每次發版（版本號變了）要重新產生**；`check_manual.py --facts` 會在版本與程式不一致時擋下。

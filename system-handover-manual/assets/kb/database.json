@@ -1,0 +1,409 @@
+{
+  "module": "database",
+  "label": "資料庫（PostgreSQL）",
+  "entries": [
+    {
+      "id": "db-permission-denied",
+      "title": "出現 permission denied（資料庫權限不足）",
+      "symptom": "畫面或 log 出現 permission denied for table／schema XXX（中文環境可能是「權限不足」）；常見於剛升級、剛換過資料庫帳號之後。",
+      "kw": [
+        "permission denied",
+        "權限不足",
+        "資料庫權限",
+        "GRANT",
+        "owner",
+        "migrator",
+        "新表",
+        "no permission"
+      ],
+      "sev": "high",
+      "touch": [
+        "db",
+        "web",
+        "service"
+      ],
+      "first": [
+        {
+          "t": "把 log 裡完整的錯誤訊息複製下來（含資料表名稱與 Schema）——這是 DBA 最需要的資訊。",
+          "c": "Select-String -Path '{{logdir}}\\*.log' -Pattern 'permission denied' | Select-Object -Last 5"
+        },
+        {
+          "t": "確認是哪個帳號在連線（密碼已遮蔽，只看帳號與主機）。",
+          "c": "((Select-String -Path '{{configfile}}' -Pattern '^\\s*DATABASE_URL\\s*=').Line) -replace '(://[^:/@]+):[^@]*@', '$1:****@'"
+        }
+      ],
+      "causes": [
+        {
+          "id": "new-table",
+          "t": "新版本新增的資料表，服務帳號沒有權限（Migration 建表前沒有切成 owner，預設權限沒套用）",
+          "p": "高",
+          "sig": "剛升級之後才出現；訊息指的是新版才有的資料表，舊的資料表正常。",
+          "chk": {
+            "t": "請 DBA 查這個 Schema 每張表的 owner，正常應該都是 {{dbprefix}}_owner（把下面的 SQL 交給 DBA 執行，不要自己在正式資料庫執行）。",
+            "c": "-- 交給 DBA 在資料庫執行\nSELECT tablename, tableowner FROM pg_tables WHERE schemaname = '{{schema}}' ORDER BY tablename;"
+          },
+          "fix": [
+            {
+              "t": "把訊息與上面的查詢結果交給 DBA。已經建好的表由 DBA 修正 owner 並補授權（以下僅供 DBA 參考，實際以 DBA 的標準為準）。",
+              "c": "-- 交給 DBA 在資料庫執行（<表名> 換成實際的表）\nALTER TABLE {{schema}}.<表名> OWNER TO {{dbprefix}}_owner;\nGRANT SELECT, INSERT, UPDATE, DELETE ON {{schema}}.<表名> TO {{dbprefix}}_rw;\nGRANT SELECT ON {{schema}}.<表名> TO {{dbprefix}}_ro;"
+            },
+            {
+              "t": "同時請開發修正 Migration：在建表之前要先 SET ROLE 成 owner，否則下一個版本還會再發生。"
+            }
+          ],
+          "own": "dba",
+          "avoid": "不要自己用 postgres、owner 或 migrator 帳號去改授權，也不要把服務帳號改成權限更大的帳號。",
+          "verify": "出錯的功能再操作一次不再報 permission denied；log 沒有新的 permission denied。"
+        },
+        {
+          "id": "schema-usage",
+          "t": "服務帳號沒有這個 Schema 的使用權限",
+          "p": "中",
+          "sig": "訊息是 permission denied for schema {{schema}}；所有資料表都失敗，不只某一張。",
+          "chk": {
+            "t": "確認訊息指的是 Schema，而不是某張表。",
+            "c": "Select-String -Path '{{logdir}}\\*.log' -Pattern 'permission denied for schema' | Select-Object -Last 3"
+          },
+          "fix": [
+            {
+              "t": "把訊息交給 DBA，由 DBA 確認 {{dbprefix}}_rw、{{dbprefix}}_ro 對 Schema {{schema}} 的使用權限與服務帳號的角色成員資格。"
+            }
+          ],
+          "own": "dba",
+          "avoid": "不要自己授權。授權範圍是 DBA 依資料庫標準決定的。",
+          "verify": "出錯的功能再操作一次不再報錯。"
+        },
+        {
+          "id": "wrong-account",
+          "t": "設定檔的 DATABASE_URL 用錯帳號（owner、migrator 或別的系統的帳號）",
+          "p": "中",
+          "sig": "剛改過 .env 的 DATABASE_URL 之後才出現；上面顯示的帳號不是 DBA 核發給本系統的服務帳號。",
+          "chk": {
+            "t": "看 DATABASE_URL 用的帳號（密碼已遮蔽）。服務帳號通常是 {{dbprefix}}_svc（以 DBA 核發的為準）。",
+            "c": "((Select-String -Path '{{configfile}}' -Pattern '^\\s*DATABASE_URL\\s*=').Line) -replace '(://[^:/@]+):[^@]*@', '$1:****@'"
+          },
+          "fix": [
+            {
+              "t": "向 DBA 確認應該用哪個帳號，再用系統管理員身分編輯設定檔改回去。設定檔含密碼，不要截圖、不要貼到聊天。",
+              "c": "notepad '{{configfile}}'"
+            },
+            {
+              "t": "存檔後重啟網站與背景服務，讓新設定生效（見「緊急操作」）。"
+            }
+          ],
+          "own": "dba",
+          "avoid": "不要為了讓它能跑，把 DATABASE_URL 改成 postgres、owner 或 migrator 帳號：部署時的檢查會直接拒絕，也等於給程式不該有的權限。",
+          "verify": "重啟後出錯的功能正常。",
+          "ref": "ops-restart-web"
+        },
+        {
+          "id": "other-schema",
+          "t": "程式碰到了其他系統的 Schema 或共用資料表（本系統沒有被核准）",
+          "p": "低",
+          "sig": "訊息裡的 Schema 不是 {{schema}}；通常是新功能第一次用到共用資料。",
+          "chk": {
+            "t": "看訊息裡的 Schema 與資料表名稱。"
+          },
+          "fix": [
+            {
+              "t": "交給開發：寫入其他 Schema 的表需要事先核准，不是補權限就能解決。"
+            }
+          ],
+          "own": "dev",
+          "verify": "開發確認後的版本不再碰未核准的資料表。"
+        }
+      ],
+      "esc": "以上都不符合：先執行「收集故障資料包」，連同完整的錯誤訊息交給 DBA 與開發。"
+    },
+    {
+      "id": "db-connect-fail",
+      "title": "連不上資料庫（連線被拒、逾時、密碼驗證失敗）",
+      "symptom": "網站或服務出現連線失敗、timeout、Connection refused 或 password authentication failed；需要資料庫的功能都壞，不需要資料庫的頁面（例如 /health）可能還正常。",
+      "kw": [
+        "連線",
+        "connection refused",
+        "timeout",
+        "password authentication failed",
+        "資料庫連不上",
+        "DATABASE_URL",
+        "too many clients",
+        "連線數"
+      ],
+      "sev": "high",
+      "touch": [
+        "db",
+        "web",
+        "service",
+        "shared"
+      ],
+      "first": [
+        {
+          "t": "看 log 最近的資料庫錯誤訊息。",
+          "c": "Select-String -Path '{{logdir}}\\*.log' -Pattern 'password authentication|connection refused|timeout|could not connect|too many' | Select-Object -Last 8"
+        },
+        {
+          "t": "看設定的連線位置（主機、埠號、資料庫；密碼已遮蔽）。",
+          "c": "((Select-String -Path '{{configfile}}' -Pattern '^\\s*DATABASE_URL\\s*=').Line) -replace '(://[^:/@]+):[^@]*@', '$1:****@'"
+        }
+      ],
+      "causes": [
+        {
+          "id": "password",
+          "t": "服務帳號的密碼不對（DBA 換過密碼，設定檔還是舊的）",
+          "p": "高",
+          "sig": "訊息是 password authentication failed for user；通常在 DBA 換密碼之後發生。",
+          "chk": {
+            "t": "向 DBA 確認服務帳號有沒有換過密碼、帳號是否仍有效（程式不會自己得知新密碼）。"
+          },
+          "fix": [
+            {
+              "t": "取得新密碼之後，用系統管理員身分編輯設定檔的 DATABASE_URL（不要貼到聊天或工單）。",
+              "c": "notepad '{{configfile}}'"
+            },
+            {
+              "t": "存檔後重啟網站與背景服務，讓新設定生效（見「緊急操作」）。"
+            }
+          ],
+          "own": "dba",
+          "avoid": "不要改用權限更大的帳號來繞過。",
+          "verify": "重啟後 log 沒有新的連線錯誤，需要資料庫的功能正常。",
+          "ref": "ops-restart-web"
+        },
+        {
+          "id": "host-port",
+          "t": "主機、埠號或資料庫名稱不對，或資料庫主機搬遷／停機",
+          "p": "中",
+          "sig": "訊息是 could not connect、Connection refused 或 timeout；剛改過設定，或 DBA 通知過維護、搬遷。",
+          "chk": {
+            "t": "測資料庫主機的連接埠通不通（把上面看到的主機與埠號填進去，PostgreSQL 預設是 5432）。",
+            "c": "Test-NetConnection -ComputerName '<資料庫主機>' -Port 5432"
+          },
+          "fix": [
+            {
+              "t": "通不了：把測試結果交給 DBA 與伺服器管理者，確認資料庫主機是否在線、防火牆是否放行。"
+            },
+            {
+              "t": "通了但還是連不上：請 DBA 確認資料庫名稱與帳號的連線授權。"
+            }
+          ],
+          "own": "dba",
+          "verify": "連接埠測試通過，需要資料庫的功能恢復正常。"
+        },
+        {
+          "id": "too-many",
+          "t": "資料庫的連線數滿了（too many clients）",
+          "p": "低",
+          "sig": "訊息含 too many clients 或 remaining connection slots；同一台資料庫上的其他系統也可能受影響。",
+          "chk": {
+            "t": "看 log 是否出現這個訊息，並記下發生的時間。",
+            "c": "Select-String -Path '{{logdir}}\\*.log' -Pattern 'too many clients|remaining connection slots' | Select-Object -Last 3"
+          },
+          "fix": [
+            {
+              "t": "把時間與訊息交給 DBA 查是誰占用了連線；若是本系統的程式沒有釋放連線，請開發處理。重啟網站與背景服務可以暫時釋放，但先收集故障資料包再重啟。"
+            }
+          ],
+          "own": "dba",
+          "verify": "連線數回到正常，錯誤不再出現。",
+          "ref": "ops-bundle"
+        }
+      ],
+      "esc": "以上都不符合：先執行「收集故障資料包」，再聯絡 DBA 與開發。"
+    },
+    {
+      "id": "db-migration-fail",
+      "title": "升級時資料庫更新（Migration）失敗",
+      "symptom": "部署助手在「更新資料庫」這一步停下並顯示錯誤。部署的順序是先更新資料庫、再切換程式；更新失敗時部署會停止。",
+      "kw": [
+        "Migration",
+        "migration",
+        "升級失敗",
+        "部署失敗",
+        "更新資料庫",
+        "alembic",
+        "SET ROLE"
+      ],
+      "sev": "high",
+      "touch": [
+        "db",
+        "web",
+        "service"
+      ],
+      "first": [
+        {
+          "t": "先確認線上還是不是舊版（部署停止時，線上版本不受影響）。",
+          "c": "Invoke-WebRequest 'https://{{host}}{{prefix}}/version' -UseBasicParsing | Select-Object -ExpandProperty Content"
+        },
+        {
+          "t": "把部署助手顯示的完整錯誤訊息存下來。"
+        }
+      ],
+      "causes": [
+        {
+          "id": "stopped-safely",
+          "t": "Migration 在執行中出錯，部署助手已停止，線上版本沒有變",
+          "p": "高",
+          "sig": "/version 還是舊版；部署助手停在更新資料庫那一步。",
+          "chk": {
+            "t": "確認 /version 與部署前一樣。",
+            "c": "Invoke-WebRequest 'https://{{host}}{{prefix}}/version' -UseBasicParsing | Select-Object -ExpandProperty Content"
+          },
+          "fix": [
+            {
+              "t": "線上仍是舊版，可以先正常使用，不用急著處理。"
+            },
+            {
+              "t": "把部署助手的完整錯誤交給開發，由開發修正後重新部署（Migration 指令要能重複執行）。"
+            }
+          ],
+          "own": "dev",
+          "avoid": "不要手動去資料庫補欄位或資料表來讓它通過——會讓資料庫結構與 Migration 紀錄不一致，之後更難處理。",
+          "verify": "開發修正後重新部署成功，/version 是新版。"
+        },
+        {
+          "id": "half-done",
+          "t": "Migration 做到一半（部分資料表已經被修改）",
+          "p": "中",
+          "sig": "錯誤訊息出現在某個步驟中間；舊版程式開始報「欄位不存在」或「資料表不存在」。",
+          "chk": {
+            "t": "看本版 Migration 的相容性說明：{{migration}}"
+          },
+          "fix": [
+            {
+              "t": "先收集故障資料包，再交給開發與 DBA 一起處理；資料庫的還原與修補只由 DBA 執行。"
+            }
+          ],
+          "own": "dba",
+          "avoid": "不要重複執行部署來「試試看」，也不要自己改資料庫結構。",
+          "verify": "DBA 與開發確認資料庫結構與版本一致後，舊版或新版程式都能正常運作。",
+          "ref": "ops-bundle"
+        }
+      ],
+      "esc": "不確定資料庫現在處於什麼狀態：先不要再做任何部署，聯絡開發與 DBA。"
+    },
+    {
+      "id": "db-rollback-incompat",
+      "title": "回滾之後出現「欄位不存在／資料表不存在」",
+      "symptom": "把系統回滾到前一個版本之後，某些功能出現 column XXX does not exist 或 relation XXX does not exist。舊版程式碰到了新版的資料庫結構。",
+      "kw": [
+        "回滾",
+        "rollback",
+        "column does not exist",
+        "does not exist",
+        "欄位不存在",
+        "資料表不存在",
+        "還原計畫"
+      ],
+      "sev": "high",
+      "touch": [
+        "db",
+        "web",
+        "service"
+      ],
+      "first": [
+        {
+          "t": "確認線上是不是剛回滾過，以及目前的版本。",
+          "c": "Invoke-WebRequest 'https://{{host}}{{prefix}}/version' -UseBasicParsing | Select-Object -ExpandProperty Content"
+        },
+        {
+          "t": "看 log 裡的錯誤訊息，記下是哪個欄位或資料表。",
+          "c": "Select-String -Path '{{logdir}}\\*.log' -Pattern 'does not exist' | Select-Object -Last 5"
+        }
+      ],
+      "causes": [
+        {
+          "id": "not-compatible",
+          "t": "新版的資料庫變更與舊版程式不相容（部署時是先更新資料庫、再切換程式）",
+          "p": "高",
+          "sig": "回滾之後才出現；錯誤指的欄位或資料表是新版才有的。這一版的相容性說明：{{migration}}",
+          "chk": {
+            "t": "對照上面的相容性說明：若是「需要還原計畫」，就是這個情形。"
+          },
+          "fix": [
+            {
+              "t": "不要在新舊版本之間來回切換。先收集故障資料包，聯絡開發，依這一版宣告的還原計畫處理。"
+            },
+            {
+              "t": "是否需要資料庫端的還原由 DBA 執行；程式端要回到新版或另做修補由開發決定。"
+            }
+          ],
+          "own": "dev",
+          "avoid": "不要自己改資料庫結構讓舊版能跑，也不要反覆回滾與重新部署。",
+          "verify": "開發與 DBA 確認後，程式版本與資料庫結構一致，出錯的功能恢復。",
+          "ref": "ops-bundle"
+        }
+      ],
+      "esc": "聯絡開發與 DBA，說明回滾的時間點與版本。"
+    },
+    {
+      "id": "db-slow",
+      "title": "資料庫相關功能很慢或轉很久",
+      "symptom": "需要查資料或存檔的頁面轉很久、逾時；不需要資料庫的頁面（例如 /health）速度正常。",
+      "kw": [
+        "慢",
+        "太慢",
+        "逾時",
+        "鎖",
+        "lock",
+        "長時間查詢",
+        "卡住",
+        "效能"
+      ],
+      "sev": "mid",
+      "touch": [
+        "db",
+        "web",
+        "service"
+      ],
+      "first": [
+        {
+          "t": "確認是不是只有需要資料庫的功能慢（健康檢查快、查資料慢）。",
+          "c": "Invoke-WebRequest 'https://{{host}}{{prefix}}/health' -UseBasicParsing | Select-Object StatusCode"
+        },
+        {
+          "t": "記下開始變慢的時間，以及是所有人都慢還是特定操作慢。"
+        }
+      ],
+      "causes": [
+        {
+          "id": "lock-or-long-query",
+          "t": "資料庫端有鎖定或長時間執行的查詢",
+          "p": "高",
+          "sig": "特定時間之後突然變慢；其他使用同一台資料庫的系統也可能受影響。",
+          "chk": {
+            "t": "請 DBA 查目前有沒有長時間執行或被鎖住的連線（把下面的 SQL 交給 DBA）。",
+            "c": "-- 交給 DBA 在資料庫執行\nSELECT pid, usename, state, wait_event_type, now() - query_start AS running, left(query, 80) AS query\nFROM pg_stat_activity\nWHERE datname = '{{dbname}}' AND state <> 'idle'\nORDER BY running DESC;"
+          },
+          "fix": [
+            {
+              "t": "把結果交給 DBA 判斷是否需要處理（結束連線只由 DBA 決定）。"
+            },
+            {
+              "t": "若是本系統的某個查詢造成，請把時間與操作交給開發。"
+            }
+          ],
+          "own": "dba",
+          "avoid": "不要自己結束資料庫連線，也不要在正式資料庫執行來路不明的查詢。",
+          "verify": "DBA 處理後頁面速度恢復。"
+        },
+        {
+          "id": "data-growth",
+          "t": "資料量變大，原本沒問題的查詢變慢",
+          "p": "中",
+          "sig": "不是突然變慢，而是幾週來逐漸變慢；特定列表或報表最明顯。",
+          "chk": {
+            "t": "記下哪些頁面或報表變慢、大約從什麼時候開始。"
+          },
+          "fix": [
+            {
+              "t": "交給開發評估索引、分頁或歷史資料的處理；需要資料庫端調整時由開發與 DBA 一起處理。"
+            }
+          ],
+          "own": "dev",
+          "verify": "調整後該頁面的回應時間恢復到可接受範圍。"
+        }
+      ],
+      "esc": "以上都不符合：先執行「收集故障資料包」，再聯絡 DBA 與開發。"
+    }
+  ]
+}

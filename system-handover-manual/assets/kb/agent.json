@@ -1,0 +1,357 @@
+{
+  "module": "agent",
+  "label": "內部 Agent 串接",
+  "entries": [
+    {
+      "id": "agent-empty",
+      "title": "Agent 平台回應是空白（HTTP 200 但沒有內容）",
+      "symptom": "呼叫 Agent 平台後，狀態碼是 200，但取回的內容是空的，程式判斷失敗或畫面沒有結果。",
+      "kw": [
+        "空白",
+        "空回應",
+        "EmptyCompletion",
+        "200",
+        "沒有內容",
+        "上傳後",
+        "Agent"
+      ],
+      "sev": "mid",
+      "touch": [
+        "agent",
+        "web",
+        "service"
+      ],
+      "first": [
+        {
+          "t": "看 log 有沒有空回應（EmptyCompletion）或重試的紀錄。",
+          "c": "Select-String -Path '{{logdir}}\\*.log' -Pattern 'EmptyCompletion|empty|重試|retry' | Select-Object -Last 8"
+        }
+      ],
+      "causes": [
+        {
+          "id": "referenced-too-soon",
+          "t": "檔案剛上傳就引用，平台還沒建好索引",
+          "p": "高",
+          "sig": "只有「先上傳檔案、馬上引用」的呼叫會空白；稍後重試就有內容。",
+          "chk": {
+            "t": "確認設定的上傳後等待時間（UPLOAD_SETTLE_SECONDS，預設 3 秒）有沒有被改小或設成 0。",
+            "c": "Select-String -Path '{{configfile}}' -Pattern '^\\s*UPLOAD_SETTLE_SECONDS\\s*='"
+          },
+          "fix": [
+            {
+              "t": "把 UPLOAD_SETTLE_SECONDS 調回 3 秒以上（用系統管理員身分編輯設定檔），存檔後重啟網站與背景服務。",
+              "c": "notepad '{{configfile}}'"
+            }
+          ],
+          "own": "self",
+          "verify": "同樣的操作不再回空白。",
+          "ref": "ops-restart-service"
+        },
+        {
+          "id": "transient-empty",
+          "t": "平台暫時性的空回應（程式會自動重試）",
+          "p": "中",
+          "sig": "偶爾發生、隔一會兒就好；log 有自動重試的紀錄，重試後成功。",
+          "chk": {
+            "t": "看 log：重試之後是否成功，以及發生的頻率。",
+            "c": "Select-String -Path '{{logdir}}\\*.log' -Pattern 'EmptyCompletion|retry|重試' | Select-Object -Last 8"
+          },
+          "fix": [
+            {
+              "t": "已自動重試成功就不用處理。若重試用完仍失敗，等幾分鐘後由使用者重新操作一次；頻繁發生請交給開發並通知平台窗口。"
+            }
+          ],
+          "own": "up",
+          "verify": "重新操作後有內容。"
+        }
+      ],
+      "esc": "反覆空白：先執行「收集故障資料包」，聯絡開發與平台窗口。"
+    },
+    {
+      "id": "agent-route-500",
+      "title": "呼叫平台回 500，訊息是「No static resource」",
+      "symptom": "每一次呼叫都失敗，log 的回應內容是 500 與 No static resource。這不是平台壞掉，而是呼叫到了不存在的路徑。",
+      "kw": [
+        "500",
+        "No static resource",
+        "BASE_URL",
+        "/v1/v1",
+        "路由",
+        "路徑不存在"
+      ],
+      "sev": "high",
+      "touch": [
+        "agent",
+        "web",
+        "service",
+        "shared"
+      ],
+      "first": [
+        {
+          "t": "看設定的平台位址（BASE_URL）。它不應該以 /v1 結尾。",
+          "c": "Select-String -Path '{{configfile}}' -Pattern '^\\s*BASE_URL\\s*='"
+        }
+      ],
+      "causes": [
+        {
+          "id": "base-url-v1",
+          "t": "BASE_URL 多寫了 /v1，程式再加一次變成 /v1/v1/...",
+          "p": "高",
+          "sig": "剛改過 BASE_URL 或剛換環境之後每次都失敗；上面看到的位址以 /v1 結尾。平台的路徑不存在時，會用 500 與 No static resource 回應（不是一般的 404）。",
+          "chk": {
+            "t": "看 BASE_URL 的結尾（上一步）。"
+          },
+          "fix": [
+            {
+              "t": "把結尾的 /v1 拿掉（程式會自己組路徑），用系統管理員身分編輯設定檔。",
+              "c": "notepad '{{configfile}}'"
+            },
+            {
+              "t": "存檔後重啟網站與背景服務讓設定生效（見「緊急操作」）。"
+            }
+          ],
+          "own": "self",
+          "avoid": "這個錯誤重試也不會好，不要一直重試或重啟平台以外的東西碰運氣。",
+          "verify": "同樣的操作回得到內容，log 沒有新的 No static resource。",
+          "ref": "ops-restart-service"
+        },
+        {
+          "id": "platform-moved",
+          "t": "平台位址改了（搬遷或改埠號）",
+          "p": "低",
+          "sig": "BASE_URL 沒有 /v1 但仍然 500；平台窗口通知過異動。",
+          "chk": {
+            "t": "向平台窗口確認目前正確的位址。"
+          },
+          "fix": [
+            {
+              "t": "取得新位址後，編輯設定檔的 BASE_URL，重啟網站與背景服務。"
+            }
+          ],
+          "own": "up",
+          "verify": "呼叫恢復正常。"
+        }
+      ],
+      "esc": "以上都不符合：先執行「收集故障資料包」，再聯絡開發與平台窗口。"
+    },
+    {
+      "id": "agent-auth-401",
+      "title": "呼叫平台回 401（認證失敗）",
+      "symptom": "呼叫平台時回 401，log 顯示認證失敗；所有 Agent 相關功能都不能用。",
+      "kw": [
+        "401",
+        "認證",
+        "API_KEY",
+        "金鑰",
+        "Unauthorized",
+        "過期"
+      ],
+      "sev": "high",
+      "touch": [
+        "agent",
+        "web",
+        "service",
+        "shared"
+      ],
+      "first": [
+        {
+          "t": "確認設定檔裡有 API_KEY 這個項目，而且不是空的（只看項目名稱與是否有值，不要顯示金鑰）。",
+          "c": "Select-String -Path '{{configfile}}' -Pattern '^\\s*API_KEY\\s*=\\s*\\S' -Quiet"
+        }
+      ],
+      "causes": [
+        {
+          "id": "key-invalid",
+          "t": "API Key 錯誤、被撤銷或已過期",
+          "p": "高",
+          "sig": "上一步回傳 False 表示沒有值；或 key 被平台換過。換新 key 之後舊的一律回 401，不會自動恢復。",
+          "chk": {
+            "t": "向平台窗口確認這把 key 還有效、是否換過。"
+          },
+          "fix": [
+            {
+              "t": "向平台窗口取得新的 key，用系統管理員身分編輯設定檔的 API_KEY（不要貼到聊天或工單）。",
+              "c": "notepad '{{configfile}}'"
+            },
+            {
+              "t": "存檔後重啟網站與背景服務讓設定生效（見「緊急操作」）。"
+            }
+          ],
+          "own": "up",
+          "avoid": "401 不會因為重試而好，不要一直重試。",
+          "verify": "同樣的操作回得到內容，log 沒有新的 401。",
+          "ref": "ops-restart-service"
+        }
+      ],
+      "esc": "拿到新 key 仍然 401：先執行「收集故障資料包」，聯絡開發與平台窗口。"
+    },
+    {
+      "id": "agent-429-5xx",
+      "title": "呼叫平台回 429、504 或其他 5xx",
+      "symptom": "呼叫偶爾或持續失敗，log 的狀態碼是 429（太多請求）、504（例如 database_timeout）或其他 5xx。",
+      "kw": [
+        "429",
+        "504",
+        "5xx",
+        "database_timeout",
+        "max_tokens",
+        "逾時",
+        "太多請求"
+      ],
+      "sev": "mid",
+      "touch": [
+        "agent",
+        "web",
+        "service"
+      ],
+      "first": [
+        {
+          "t": "看 log 裡的狀態碼與回應內容。",
+          "c": "Select-String -Path '{{logdir}}\\*.log' -Pattern '429|504|5\\d\\d|database_timeout' | Select-Object -Last 10"
+        }
+      ],
+      "causes": [
+        {
+          "id": "bad-params",
+          "t": "429 其實是參數錯誤（例如 max_tokens 小於等於 0），不是流量太大",
+          "p": "中",
+          "sig": "每一次都 429，與流量無關；剛改過 MAX_TOKENS 等設定，或剛升級之後出現。這個平台常把參數錯誤也用 429 回覆。",
+          "chk": {
+            "t": "看設定檔的 MAX_TOKENS 等數值是否合理（MAX_TOKENS 應該大於 0；實際輸出上限約 1,800 tokens）。",
+            "c": "Select-String -Path '{{configfile}}' -Pattern '^\\s*MAX_TOKENS\\s*='"
+          },
+          "fix": [
+            {
+              "t": "把設定改回合理的值（參考設定項目表的預設值），存檔後重啟。若不是設定造成，交給開發檢查送出的參數。",
+              "c": "notepad '{{configfile}}'"
+            }
+          ],
+          "own": "dev",
+          "avoid": "不要用一直重試來解決 429——參數錯誤重試也不會好。",
+          "verify": "同樣的操作不再回 429。",
+          "ref": "ops-restart-service"
+        },
+        {
+          "id": "platform-transient",
+          "t": "平台暫時性的錯誤（504 database_timeout 等 5xx）",
+          "p": "中",
+          "sig": "偶爾發生，稍後重試就好；訊息像 database_timeout。程式會自動重試幾次。",
+          "chk": {
+            "t": "看重試後是否成功，以及發生的頻率。",
+            "c": "Select-String -Path '{{logdir}}\\*.log' -Pattern '504|database_timeout' | Select-Object -Last 8"
+          },
+          "fix": [
+            {
+              "t": "重試成功就不用處理。持續發生就通知平台窗口並附上時間；使用者暫時等幾分鐘再操作。"
+            }
+          ],
+          "own": "up",
+          "verify": "平台恢復後操作成功。"
+        }
+      ],
+      "esc": "以上都不符合：先執行「收集故障資料包」，聯絡開發與平台窗口。"
+    },
+    {
+      "id": "agent-ssl",
+      "title": "呼叫平台出現 SSL 憑證錯誤（SSLError）",
+      "symptom": "呼叫平台時 log 出現 SSLError 或 CERTIFICATE_VERIFY_FAILED，重試也不會好。通常發生在平台改用 https，或換了新主機之後。",
+      "kw": [
+        "SSLError",
+        "SSL",
+        "CERTIFICATE_VERIFY_FAILED",
+        "憑證",
+        "CA_BUNDLE",
+        "VERIFY_SSL",
+        "https"
+      ],
+      "sev": "high",
+      "touch": [
+        "agent",
+        "web",
+        "service",
+        "shared"
+      ],
+      "first": [
+        {
+          "t": "看 log 裡的 SSL 錯誤，並確認 BASE_URL 是不是 https。",
+          "c": "Select-String -Path '{{logdir}}\\*.log' -Pattern 'SSL|CERTIFICATE' | Select-Object -Last 5; Select-String -Path '{{configfile}}' -Pattern '^\\s*BASE_URL\\s*='"
+        }
+      ],
+      "causes": [
+        {
+          "id": "internal-ca",
+          "t": "平台使用公司內部 CA 或自簽憑證，這台伺服器不信任",
+          "p": "高",
+          "sig": "SSLError 每次都發生，跟時間無關；伺服器沒有設定 CA_BUNDLE。",
+          "chk": {
+            "t": "確認設定檔有沒有 CA_BUNDLE，以及它指到的檔案存在。",
+            "c": "Select-String -Path '{{configfile}}' -Pattern '^\\s*CA_BUNDLE\\s*='"
+          },
+          "fix": [
+            {
+              "t": "建議做法：向平台窗口取得內部 CA 憑證檔，放在設定檔旁邊的 config 資料夾，並把 CA_BUNDLE 指向它（驗證仍然有效）。存檔後重啟網站與背景服務。",
+              "c": "notepad '{{configfile}}'"
+            },
+            {
+              "t": "只有在受控的內部網路、並且經開發確認時，才暫時把 VERIFY_SSL 設為 false（連線仍加密，但不確認對方身分）。"
+            }
+          ],
+          "own": "dev",
+          "avoid": "不要把 VERIFY_SSL=false 當成預設或長期做法。",
+          "verify": "同樣的操作不再出現 SSLError。",
+          "ref": "ops-restart-service"
+        }
+      ],
+      "esc": "以上都不符合：先執行「收集故障資料包」，聯絡開發與平台窗口。"
+    },
+    {
+      "id": "agent-wrong-content",
+      "title": "Agent 的回答內容不對、數字亂編或被截斷",
+      "symptom": "使用者反映 Agent 產生的結果與原始資料不符、出現不存在的數字或編號，或內容在中途被截斷。",
+      "kw": [
+        "回答不對",
+        "亂編",
+        "幻覺",
+        "數字不對",
+        "被截斷",
+        "truncated",
+        "1800",
+        "不準"
+      ],
+      "sev": "mid",
+      "touch": [
+        "agent",
+        "web",
+        "service"
+      ],
+      "first": [
+        {
+          "t": "記下使用者看到的具體錯誤與發生時間，以及輸入的檔案或資料。"
+        }
+      ],
+      "causes": [
+        {
+          "id": "model-limits",
+          "t": "模型的已知限制：會編造數字、沒有跨呼叫記憶、單次輸出上限約 1,800 tokens",
+          "p": "高",
+          "sig": "內容看起來合理但細節不符原始資料；輸出剛好停在上限附近，或結尾不完整。",
+          "chk": {
+            "t": "確認程式有沒有把結論和原始資料在本地比對（來源錨點、數字核對），以及該結果是否被標示為可能截斷。"
+          },
+          "fix": [
+            {
+              "t": "先請使用者以原始資料為準，不要直接採用模型的數字；把案例（輸入、輸出、時間）交給開發。"
+            },
+            {
+              "t": "根本做法由開發處理：拆小輸入或輸出、本地合併與驗證、對可能截斷的結果標示。"
+            }
+          ],
+          "own": "dev",
+          "avoid": "不要在管理端用調高 MAX_TOKENS 的方式硬解——平台的實際輸出上限約 1,800 tokens，調高沒有用。",
+          "verify": "案例交給開發後，有對應的驗證或拆分處理。"
+        }
+      ],
+      "esc": "涉及業務判斷或對外使用：先暫停使用該結果，聯絡業務窗口與開發。"
+    }
+  ]
+}

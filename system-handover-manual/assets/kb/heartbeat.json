@@ -1,0 +1,296 @@
+{
+  "module": "heartbeat",
+  "label": "服務心跳",
+  "entries": [
+    {
+      "id": "hb-stale",
+      "when": [
+        "services"
+      ],
+      "title": "監測系統告警「很久沒有成功」（lastSuccess 過期）",
+      "symptom": "CIMSENTRY 顯示本系統的「最後成功時間」過期，或狀態是 degraded、很久沒有成功。網站本身可能還打得開。",
+      "kw": [
+        "CIMSENTRY",
+        "告警",
+        "lastSuccess",
+        "很久沒有成功",
+        "degraded",
+        "心跳",
+        "heartbeat",
+        "最後成功"
+      ],
+      "sev": "high",
+      "touch": [
+        "monitor",
+        "web",
+        "service",
+        "shared"
+      ],
+      "first": [
+        {
+          "t": "直接呼叫心跳 API，看回傳的狀態與最後成功時間。",
+          "c": "try { $r = Invoke-WebRequest 'https://{{host}}{{heartbeat}}' -UseBasicParsing; $r.StatusCode; $r.Content } catch { 'HTTP ' + $_.Exception.Response.StatusCode.value__; $_.Exception.Message }"
+        }
+      ],
+      "causes": [
+        {
+          "id": "worker-stalled",
+          "t": "背景服務停擺或卡住，沒有更新狀態檔（心跳只是如實反映）",
+          "p": "高",
+          "sig": "心跳回的 lastSuccess 確實很舊；背景服務的狀態檔時間也一樣舊。",
+          "chk": {
+            "t": "看背景服務是否在跑，以及狀態檔的最後成功時間。",
+            "c": "Get-Service '{{service}}'; Get-Content '{{datadir}}\\{{statusfile}}'"
+          },
+          "fix": [
+            {
+              "t": "依「疑難排除」裡「服務看起來在跑，但最後成功時間過期」那一條處理——心跳的問題通常就是背景服務的問題。"
+            }
+          ],
+          "own": "self",
+          "verify": "狀態檔的最後成功時間更新，心跳 API 回 ok，監測系統告警解除。"
+        },
+        {
+          "id": "status-unreadable",
+          "t": "網站讀不到狀態檔（檔案不存在、權限或路徑問題），所以回報 degraded",
+          "p": "中",
+          "sig": "背景服務其實正常、狀態檔時間是新的，但心跳仍是 degraded 或 lastSuccess 是空的。",
+          "chk": {
+            "t": "確認狀態檔存在且網站的執行帳號讀得到。",
+            "c": "Get-Item '{{datadir}}\\{{statusfile}}' | Select-Object FullName, LastWriteTime, Length"
+          },
+          "fix": [
+            {
+              "t": "檔案不存在或沒更新：看背景服務的 log 有沒有寫入錯誤。檔案存在但網站讀不到：把狀態檔位置與權限交給開發與伺服器管理者確認。"
+            }
+          ],
+          "own": "dev",
+          "verify": "心跳 API 的 lastSuccess 與狀態檔一致。"
+        },
+        {
+          "id": "no-timezone",
+          "t": "lastSuccess 沒有帶時區，監測系統把時間解讀錯了",
+          "p": "低",
+          "sig": "實際上服務很正常，但監測系統顯示的最後成功時間差了固定幾個小時（例如 8 小時）。約定要求時間一律是帶時區的 ISO 8601。",
+          "chk": {
+            "t": "看心跳回傳的 lastSuccess 是否有時區（例如 +08:00）。",
+            "c": "try { $r = Invoke-WebRequest 'https://{{host}}{{heartbeat}}' -UseBasicParsing; $r.StatusCode; $r.Content } catch { 'HTTP ' + $_.Exception.Response.StatusCode.value__; $_.Exception.Message }"
+          },
+          "fix": [
+            {
+              "t": "交給開發：心跳的時間輸出要帶時區（Windows 上用 datetime.now(timezone.utc).astimezone()）。"
+            }
+          ],
+          "own": "dev",
+          "verify": "lastSuccess 帶有時區，監測系統顯示的時間正確。"
+        }
+      ],
+      "esc": "以上都不符合：先執行「收集故障資料包」，再聯絡開發與監測系統窗口。"
+    },
+    {
+      "id": "hb-unreachable",
+      "title": "監測系統告警「無法連線」或心跳 API 回應不對",
+      "symptom": "CIMSENTRY 顯示無法連線、逾時，或心跳 API 回 401／403／被導向登入頁。",
+      "kw": [
+        "CIMSENTRY",
+        "無法連線",
+        "心跳",
+        "401",
+        "403",
+        "導向",
+        "登入頁",
+        "逾時",
+        "heartbeat"
+      ],
+      "sev": "high",
+      "touch": [
+        "monitor",
+        "web",
+        "iis"
+      ],
+      "first": [
+        {
+          "t": "從伺服器直接呼叫心跳 API，看狀態碼與內容。",
+          "c": "try { $r = Invoke-WebRequest 'https://{{host}}{{heartbeat}}' -UseBasicParsing; $r.StatusCode; $r.Content } catch { 'HTTP ' + $_.Exception.Response.StatusCode.value__; $_.Exception.Message }"
+        },
+        {
+          "t": "再打開網站的健康檢查，確認網站本身是否活著。",
+          "c": "Invoke-WebRequest 'https://{{host}}{{prefix}}/health' -UseBasicParsing | Select-Object StatusCode, Content"
+        }
+      ],
+      "causes": [
+        {
+          "id": "site-down",
+          "t": "網站本身掛了（心跳當然也連不上）",
+          "p": "高",
+          "sig": "健康檢查也打不開，或回 IIS 的錯誤頁。",
+          "chk": {
+            "t": "看上面兩個指令是否都失敗。"
+          },
+          "fix": [
+            {
+              "t": "依「疑難排除」的「打開網址看到 IIS 的錯誤頁」那一條處理。"
+            }
+          ],
+          "own": "self",
+          "verify": "健康檢查與心跳 API 都回 200，監測系統告警解除。"
+        },
+        {
+          "id": "auth-in-front",
+          "t": "心跳路徑被登入或權限檢查擋住（改版之後最常見）",
+          "p": "中",
+          "sig": "健康檢查正常，但心跳回 401、403 或 302 導向登入頁；剛升級或剛改過驗證設定之後發生。心跳要免登入，才能讓監測系統讀到。",
+          "chk": {
+            "t": "看心跳的狀態碼（第一個指令）：不是 200 或 503，而是 401／403／導向登入頁，就是這個原因。",
+            "c": "try { $r = Invoke-WebRequest 'https://{{host}}{{heartbeat}}' -UseBasicParsing; $r.StatusCode; $r.Content } catch { 'HTTP ' + $_.Exception.Response.StatusCode.value__; $_.Exception.Message }"
+          },
+          "fix": [
+            {
+              "t": "交給開發：心跳路由要排除在登入、CSRF 與角色檢查之外（排除後仍要確認它只讀）。短期可回滾到上一版。"
+            }
+          ],
+          "own": "dev",
+          "avoid": "不要為了讓監測系統過關，就把網站其他頁面一起開放免登入。",
+          "verify": "心跳免登入回 200 或 503 的 JSON，監測系統告警解除。",
+          "ref": "ops-rollback"
+        },
+        {
+          "id": "network",
+          "t": "監測系統到伺服器之間的網路或防火牆問題",
+          "p": "低",
+          "sig": "在伺服器上自己呼叫是正常的，但監測系統那一端連不上；同時其他系統的監測也告警。",
+          "chk": {
+            "t": "確認從伺服器本機呼叫心跳是正常的（上面的第一個指令回 200）。"
+          },
+          "fix": [
+            {
+              "t": "交給伺服器管理者與監測系統窗口，確認監測系統到伺服器的路徑與防火牆。"
+            }
+          ],
+          "own": "infra",
+          "verify": "監測系統的連線恢復。"
+        },
+        {
+          "id": "slow-heartbeat",
+          "t": "心跳回應太慢（超過 2 秒），監測系統判定逾時",
+          "p": "低",
+          "sig": "心跳有時回得出來、有時逾時；伺服器本機呼叫要等好幾秒。約定要求心跳在 2 秒內回應，並且只讀快取，不連資料庫或外部系統。",
+          "chk": {
+            "t": "量測心跳 API 的回應時間。",
+            "c": "Measure-Command { Invoke-WebRequest 'https://{{host}}{{heartbeat}}' -UseBasicParsing | Out-Null } | Select-Object TotalSeconds"
+          },
+          "fix": [
+            {
+              "t": "超過 2 秒就交給開發：心跳應該只讀狀態檔的快取，不要在請求中查資料庫或呼叫外部系統。"
+            }
+          ],
+          "own": "dev",
+          "verify": "心跳在 2 秒內穩定回應。"
+        }
+      ],
+      "esc": "以上都不符合：先執行「收集故障資料包」，再聯絡開發與監測系統窗口。"
+    },
+    {
+      "id": "hb-degraded-503",
+      "title": "心跳回 503，或 status 是 degraded／error",
+      "symptom": "心跳 API 回 HTTP 503，或內容的 status 是 degraded 或 error。監測系統可能顯示橘色或紅色。",
+      "kw": [
+        "503",
+        "degraded",
+        "error",
+        "心跳",
+        "status",
+        "heartbeat"
+      ],
+      "sev": "mid",
+      "touch": [
+        "monitor",
+        "web",
+        "service"
+      ],
+      "first": [
+        {
+          "t": "呼叫心跳，看 status 與 details（若有）。",
+          "c": "try { $r = Invoke-WebRequest 'https://{{host}}{{heartbeat}}' -UseBasicParsing; $r.StatusCode; $r.Content } catch { 'HTTP ' + $_.Exception.Response.StatusCode.value__; $_.Exception.Message }"
+        }
+      ],
+      "causes": [
+        {
+          "id": "just-started",
+          "t": "網站剛啟動或剛重啟，背景服務還沒完成第一輪",
+          "p": "中",
+          "sig": "剛重啟、升級或回收 AppPool 之後短時間內出現，過幾分鐘自己恢復。",
+          "chk": {
+            "t": "等一個工作週期後再呼叫一次心跳。",
+            "c": "try { $r = Invoke-WebRequest 'https://{{host}}{{heartbeat}}' -UseBasicParsing; $r.StatusCode; $r.Content } catch { 'HTTP ' + $_.Exception.Response.StatusCode.value__; $_.Exception.Message }"
+          },
+          "fix": [
+            {
+              "t": "等一個工作週期；若恢復就不用處理。"
+            }
+          ],
+          "own": "self",
+          "verify": "status 回到 ok。"
+        },
+        {
+          "id": "dependency-down",
+          "t": "背景服務失敗，或它依賴的資料庫、外部系統有問題",
+          "p": "高",
+          "sig": "等了一個週期仍然 degraded；背景服務的 log 有 ERROR。",
+          "chk": {
+            "t": "看背景服務的狀態與 log 的最近錯誤。",
+            "c": "Get-Service '{{service}}'; Select-String -Path '{{logdir}}\\*.log' -Pattern 'ERROR' | Select-Object -Last 8"
+          },
+          "fix": [
+            {
+              "t": "依 log 的錯誤到「疑難排除」搜尋對應的條目處理。"
+            }
+          ],
+          "own": "self",
+          "verify": "status 回到 ok，lastSuccess 更新。"
+        }
+      ],
+      "esc": "以上都不符合：先執行「收集故障資料包」，再聯絡開發。"
+    }
+  ],
+  "routine": [
+    {
+      "id": "r-heartbeat",
+      "title": "心跳 API：免登入、回 JSON、時間有時區",
+      "cmd": "try { $r = Invoke-WebRequest 'https://{{host}}{{heartbeat}}' -UseBasicParsing; $r.StatusCode; $r.Content } catch { 'HTTP ' + $_.Exception.Response.StatusCode.value__; $_.Exception.Message }",
+      "expect": "狀態碼 200（異常時 503）；內容是 JSON，status 是 ok，version 與預期一致，lastSuccess 在預期間隔內且帶時區（例如 +08:00）。CIMSENTRY 就是靠這個端點判斷系統是否正常。"
+    }
+  ],
+  "flows": [
+    {
+      "id": "flow-heartbeat",
+      "title": "心跳如何被監測",
+      "summary": "CIMSENTRY 定時呼叫心跳 API；心跳只讀快取，不連資料庫，所以快、而且不受其他系統影響。",
+      "steps": [
+        {
+          "from": "monitor",
+          "to": "web",
+          "t": "CIMSENTRY 依設定的間隔，用免登入的 GET 呼叫心跳 API（`{{heartbeat}}`）。"
+        },
+        {
+          "from": "web",
+          "to": "shared",
+          "t": "網站讀取背景服務寫的狀態檔（`{{datadir}}\\{{statusfile}}`）；讀不到時回報 degraded，不會拋出錯誤。",
+          "when": [
+            "services"
+          ]
+        },
+        {
+          "from": "web",
+          "to": "monitor",
+          "t": "回傳 JSON：status、version、lastSuccess（帶時區）、預期間隔。正常是 HTTP 200，異常是 503。回應在 2 秒內。"
+        },
+        {
+          "from": "monitor",
+          "to": "monitor",
+          "t": "CIMSENTRY 依 status 與 lastSuccess 是否過期判斷是否告警。心跳不洩漏任何路徑、連線或例外訊息。"
+        }
+      ]
+    }
+  ]
+}
