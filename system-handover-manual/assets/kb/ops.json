@@ -1,0 +1,186 @@
+{
+  "dirs": [
+    { "id": "d-root", "path": "{{root}}", "meaning": "本系統在伺服器上的根目錄", "rw": "—", "when": [] },
+    { "id": "d-releases", "path": "{{root}}\\releases\\<版本>\\app", "meaning": "每一版的程式。執行時視為唯讀，升級時新增一個版本資料夾", "rw": "唯讀", "when": [] },
+    { "id": "d-venv", "path": "{{root}}\\releases\\<版本>\\.venv", "meaning": "該版的 Python 環境，部署助手依 requirements.lock 在伺服器上建立。不要手動安裝套件", "rw": "唯讀", "when": [] },
+    { "id": "d-current", "path": "{{root}}\\current", "meaning": "目錄連結，指向目前上線的版本。IIS 與背景服務都從這裡執行；回滾就是把它指回前一版", "rw": "部署助手管理", "when": [] },
+    { "id": "d-config", "path": "{{configfile}}", "meaning": "設定檔（APP_CONFIG_FILE）。含密碼，只有被授權的人可以開啟與修改。換版本時不動", "rw": "人工維護", "when": [] },
+    { "id": "d-logs", "path": "{{logdir}}", "meaning": "日誌（APP_LOG_DIR）。網站與背景服務各自寫檔，已設定輪替", "rw": "程式寫入", "when": [] },
+    { "id": "d-data", "path": "{{datadir}}", "meaning": "資料檔與狀態檔（APP_DATA_DIR）。背景服務的最後成功時間在這裡", "rw": "程式寫入", "when": [] },
+    { "id": "d-upload", "path": "{{root}}\\shared\\upload", "meaning": "使用者上傳的檔案（APP_UPLOAD_DIR）", "rw": "程式寫入", "when": [] },
+    { "id": "d-backup", "path": "{{root}}\\shared\\backup", "meaning": "備份。換版本時不動", "rw": "—", "when": [] }
+  ],
+  "injected": [
+    { "key": "APP_CONFIG_FILE", "desc": "設定檔路徑（shared\\config\\.env）" },
+    { "key": "APP_LOG_DIR", "desc": "檔案 log 寫入位置（shared\\logs）" },
+    { "key": "APP_DATA_DIR", "desc": "資料、狀態檔位置（shared\\data）" },
+    { "key": "APP_UPLOAD_DIR", "desc": "使用者上傳位置（shared\\upload）" },
+    { "key": "APP_TEMP_DIR", "desc": "暫存位置（shared\\data\\tmp）" },
+    { "key": "APP_VERSION", "desc": "這一版的版本號，/version 會回傳它" },
+    { "key": "URL_PREFIX", "desc": "系統的網址子路徑，例如 /{{app}}" }
+  ],
+  "routine": [
+    { "id": "r-health", "when": ["web"], "title": "網站活著：健康檢查", "cmd": "Invoke-WebRequest 'https://{{host}}{{prefix}}/health' -UseBasicParsing | Select-Object StatusCode, Content", "expect": "StatusCode 為 200，內容是 {\"status\":\"ok\"}。這支端點刻意不查資料庫，只代表網站程序有在回應。" },
+    { "id": "r-version", "when": ["web"], "title": "線上版本與預期一致", "cmd": "Invoke-WebRequest 'https://{{host}}{{prefix}}/version' -UseBasicParsing | Select-Object -ExpandProperty Content", "expect": "application 是 {{app}}，version 是 {{version}}（手冊產生時的版本；之後若已升級，以 CHANGELOG 最新版為準）。" },
+    { "id": "r-login", "when": ["auth"], "title": "用自己的帳號登入一次", "cmd": "", "expect": "能登入並看到首頁。若被擋在 403，先確認自己有沒有被開通，不要立刻當成故障。" },
+    { "id": "r-service", "when": ["services"], "title": "背景服務在執行", "cmd": "Get-Service '{{service}}' | Format-List Name, Status, StartType", "expect": "Status 為 Running，StartType 為 Automatic。" },
+    { "id": "r-status", "when": ["services"], "title": "背景服務有在「成功」工作", "cmd": "Get-Content '{{datadir}}\\{{statusfile}}'; Get-Date -Format o", "expect": "{{interval}}" },
+    { "id": "r-errors", "when": [], "title": "近期 log 有沒有新的錯誤", "cmd": "Select-String -Path '{{logdir}}\\*.log' -Pattern 'ERROR|Traceback' | Select-Object -Last 10", "expect": "沒有最近一天內的新紀錄。偶爾一筆單次錯誤可以先記錄，反覆出現就要處理。" },
+    { "id": "r-disk", "when": [], "title": "磁碟空間", "cmd": "Get-PSDrive -PSProvider FileSystem | Select-Object Name, Used, Free", "expect": "放系統的磁碟（log 與資料都寫在這裡）仍有足夠剩餘，沒有快速減少的趨勢。" },
+    { "id": "r-db", "when": ["database"], "title": "資料庫連線", "cmd": "Test-NetConnection -ComputerName '<資料庫主機>' -Port 5432", "expect": "TcpTestSucceeded 為 True（主機與埠號依設定檔的 DATABASE_URL；不要把整串連線字串貼出來）。" }
+  ],
+  "ops": [
+    {
+      "id": "ops-bundle",
+      "when": [],
+      "title": "收集故障資料包（交給開發之前先做）",
+      "use": "任何需要升級給開發、DBA 或其他人處理的故障。照做可以省下一輪「請提供 log」的來回。",
+      "steps": [
+        { "t": "在伺服器的 PowerShell 執行下面整段。它會在桌面產生一個文字檔，內容有：時間、版本、健康檢查結果、服務狀態、狀態檔、最近的 log 與事件檢視器的錯誤。", "c": "{{bundle}}" },
+        { "t": "把產生的檔案交給負責人。檔案不含設定檔與密碼，但 log 可能含帳號與 IP，只交給需要處理的人。" }
+      ],
+      "risk": "低：只讀取，不修改任何東西。",
+      "verify": "桌面出現 {{app}}-diag-日期時間.txt，打開看得到各段內容。"
+    },
+    {
+      "id": "ops-restart-web",
+      "when": ["web"],
+      "title": "重啟網站（回收 AppPool）",
+      "use": "網站整個無回應、改了設定檔之後要讓它生效、或升級後網站程序沒有重新載入。",
+      "steps": [
+        { "t": "找出本系統使用的 AppPool 名稱。", "c": "Import-Module WebAdministration; Get-WebApplication | Where-Object { $_.path -eq '{{prefix}}' } | Select-Object path, applicationPool" },
+        { "t": "回收該 AppPool（把上一步查到的名稱填進去）。", "c": "Restart-WebAppPool -Name '<applicationPool 名稱>'" },
+        { "t": "等約十秒，打開健康檢查確認。", "c": "Invoke-WebRequest 'https://{{host}}{{prefix}}/health' -UseBasicParsing | Select-Object StatusCode, Content" }
+      ],
+      "risk": "低：正在處理的請求會被中斷，使用者重新整理即可。不會影響資料與設定。若同一個 AppPool 還有別的系統，請先確認再回收。",
+      "verify": "健康檢查回 200；網站 log 出現新的啟動紀錄。"
+    },
+    {
+      "id": "ops-restart-service",
+      "when": ["services"],
+      "title": "重啟背景服務",
+      "use": "服務卡住（log 很久沒有新紀錄）、改了設定檔要讓它生效、或升級後服務沒有切到新版。",
+      "steps": [
+        { "t": "先收集故障資料包保留現場（見上一項），尤其是服務卡住的情形。" },
+        { "t": "重啟服務。停止最多會等 {{stoptimeout}} 秒讓程式收尾。", "c": "Restart-Service '{{service}}'" },
+        { "t": "確認服務是 Running，並看 log 最後幾行。", "c": "Get-Service '{{service}}'; Get-Content '{{logdir}}\\{{svclog}}' -Tail 20" }
+      ],
+      "risk": "中：進行中的那一輪工作會被中斷。重複執行的防護：{{dedup}}。補跑機制：{{catchup}}。",
+      "verify": "狀態 Running；下一個週期結束後，狀態檔的最後成功時間更新。"
+    },
+    {
+      "id": "ops-stop-service",
+      "when": ["services"],
+      "title": "暫停背景服務（下游維護、或避免寫入有問題的資料）",
+      "use": "下游系統要維護；或已確認服務在寫入錯誤的資料，需要先停下來。",
+      "steps": [
+        { "t": "停止服務，並記下停止的時間。", "c": "Stop-Service '{{service}}'; Get-Date -Format o" },
+        { "t": "通知相關人員。把「為什麼停、什麼時候該恢復、誰負責恢復」寫在群組或交班紀錄。" },
+        { "t": "恢復時啟動服務，再看一輪是否成功。", "c": "Start-Service '{{service}}'" }
+      ],
+      "risk": "中：停止期間不會有新資料。手動停止的服務不會自己恢復，必須有人記得啟動（主機重開機後會依啟動類型自動啟動）。補跑機制：{{catchup}}。",
+      "verify": "恢復後狀態檔的最後成功時間更新，下游看到新資料。"
+    },
+    {
+      "id": "ops-rollback",
+      "when": ["web", "services"],
+      "title": "回滾到上一個版本",
+      "use": "剛升級完就出現嚴重問題（網站打不開、服務起不來），且判斷是新版本造成的。",
+      "steps": [
+        { "t": "先記下現況：目前版本、發生時間、錯誤現象。", "c": "Invoke-WebRequest 'https://{{host}}{{prefix}}/version' -UseBasicParsing | Select-Object -ExpandProperty Content" },
+        { "t": "確認這一版有沒有改資料庫，再決定能不能回滾：{{migration}}" },
+        { "t": "看有哪些版本可以回去，以及目前上線的是哪一個。", "c": "Get-ChildItem '{{root}}\\releases' | Select-Object Name, LastWriteTime; (Get-Item '{{root}}\\current').Target" },
+        { "t": "用部署助手的「回滾」功能，把本系統切回前一個版本。回滾只換程式，shared 底下的設定、log、資料都不動。" },
+        { "t": "回滾後確認版本、健康檢查與服務狀態，並通知開發。", "c": "Invoke-WebRequest 'https://{{host}}{{prefix}}/health' -UseBasicParsing | Select-Object StatusCode" }
+      ],
+      "risk": "高：資料庫已經更新過的版本，舊程式不一定能用。部署時「先更新資料庫、再切換程式」，所以回滾前一定要看上面的 Migration 相容性。宣告為「需要還原計畫」時，不要自己回滾，先聯絡開發。",
+      "verify": "/version 回到前一版；健康檢查回 200；背景服務 Running，狀態檔時間更新。"
+    }
+  ],
+  "checklist": [
+    { "group": "權限與進得去", "items": [
+      { "id": "c-rdp", "t": "我可以遠端登入這台伺服器，並且能開啟 IIS 管理員與服務管理員（services.msc）", "when": [] },
+      { "id": "c-config", "t": "我知道設定檔在哪裡（{{configfile}}），知道它含密碼，只有被授權的人能開", "when": [] },
+      { "id": "c-gitlab", "t": "我可以取得這個系統的原始碼與 CHANGELOG（交給開發時需要版本號）", "when": [] },
+      { "id": "c-deploytool", "t": "我知道怎麼打開部署助手，並且有權限對本系統做「回滾」", "when": ["web", "services"] }
+    ]},
+    { "group": "我看得懂系統", "items": [
+      { "id": "c-arch", "t": "我看完「架構與流程圖」，說得出請求從使用者到資料庫經過哪些元件", "when": [] },
+      { "id": "c-dirs", "t": "我知道程式、設定、log、資料各放在哪個資料夾，哪些不能手動改", "when": [] },
+      { "id": "c-flow-auth", "t": "我看過登入流程，知道「AD 驗證成功」與「已被開通」是兩件事", "when": ["auth"] },
+      { "id": "c-flow-svc", "t": "我看過背景服務的一輪工作，知道狀態檔的最後成功時間代表什麼", "when": ["services"] }
+    ]},
+    { "group": "我會做日常與緊急操作", "items": [
+      { "id": "c-routine", "t": "我實際跑過一次「日常巡檢」的每個指令，並且看得懂結果", "when": [] },
+      { "id": "c-restart", "t": "我知道重啟網站與背景服務的步驟與風險（最好在非上線時段演練過一次）", "when": ["web", "services"] },
+      { "id": "c-bundle", "t": "我跑過一次「收集故障資料包」，知道交給開發的資料長什麼樣子", "when": [] },
+      { "id": "c-rollback", "t": "我讀過「回滾」的步驟，知道什麼情形不能自己回滾", "when": ["web", "services"] }
+    ]},
+    { "group": "我知道找誰", "items": [
+      { "id": "c-contacts", "t": "「聯絡與升級路徑」的每一列都有人名與聯絡方式，我試著聯絡過至少一個窗口", "when": [] },
+      { "id": "c-manual-ver", "t": "我確認這份手冊的版本與線上版本一致（不一致時請開發更新手冊）", "when": [] }
+    ]}
+  ],
+  "flows": [
+    {
+      "id": "flow-request", "when": ["web"],
+      "title": "一個網頁請求怎麼走",
+      "summary": "從使用者打開網址，到畫面回來，中間經過的元件與每一站做的事。",
+      "steps": [
+        { "from": "user", "to": "iis", "t": "瀏覽器送出 `https://<主機>{{prefix}}/…`（HTTPS）。" },
+        { "from": "iis", "to": "web", "t": "IIS 依 `{{prefix}}` 判斷這是本系統的子應用程式，由 HttpPlatformHandler 把請求轉給本機的 Python 程序（{{webserver}}）。" },
+        { "from": "web", "to": "web", "t": "程式先檢查 Session 與角色。沒有登入或沒有權限的請求在這一步就被擋下，回 401 或 403。", "when": ["auth"] },
+        { "from": "web", "to": "db", "t": "需要資料時，用本系統的「服務帳號」查詢資料庫。", "when": ["database"] },
+        { "from": "web", "to": "shared", "t": "每個請求的紀錄寫進 `{{logdir}}\\{{weblog}}`（輪替檔）。" },
+        { "from": "web", "to": "user", "t": "回傳頁面或 JSON。出錯時，使用者看到的可能是系統自己的錯誤畫面，也可能是 IIS 的錯誤頁——兩者原因不同，排除時先分清楚。" }
+      ]
+    },
+    {
+      "id": "flow-login", "when": ["auth"],
+      "title": "登入：AD 帳號密碼",
+      "summary": "AD 負責回答「你是誰」，本系統自己的名單負責回答「你能不能用、能做什麼」。",
+      "steps": [
+        { "from": "user", "to": "web", "t": "使用者在登入頁送出帳號與密碼（`POST {{prefix}}/api/auth/login`）。" },
+        { "from": "web", "to": "ad", "t": "程式用 `網域\\帳號` 向 AD 驗證（LDAP 或 LDAPS，位址是設定檔的 AD_SERVER）。密碼不會寫進 log。" },
+        { "from": "web", "to": "web", "t": "驗證成功只代表「他是這個人」。接著查本系統自己的開通名單：{{rbac}}" },
+        { "from": "web", "to": "user", "t": "名單裡有 → 建立 Session，回傳角色與 CSRF 權杖。名單裡沒有 → 回 403「尚未開通」（這不是故障）。" }
+      ]
+    },
+    {
+      "id": "flow-sso", "when": ["auth"],
+      "title": "登入：Windows SSO（自動登入）",
+      "summary": "使用者在公司網域內的電腦上，不用輸入密碼就能登入。",
+      "steps": [
+        { "from": "user", "to": "iis", "t": "瀏覽器打開 `{{prefix}}/auth/sso`；IIS 只對這個路徑要求 Windows 驗證，確認使用者身分。" },
+        { "from": "iis", "to": "web", "t": "IIS 把 Windows 權杖的 Handle 放在 `X-IIS-WindowsAuthToken` 標頭轉給程式。" },
+        { "from": "web", "to": "web", "t": "程式用 Windows API 把權杖解析成帳號，並且一定 `CloseHandle` 釋放。這一步不經過 LDAP。" },
+        { "from": "web", "to": "web", "t": "之後與帳密登入相同：查開通名單，決定能不能進。" },
+        { "from": "web", "to": "user", "t": "若 `AUTH_SSO_ENABLED=false`，這個路徑不會登入也不會報錯，使用者改用帳號密碼。使用者按「登出」後，系統會暫停自動 SSO。" }
+      ]
+    },
+    {
+      "id": "flow-worker", "when": ["services"],
+      "title": "背景服務的一輪工作",
+      "summary": "背景服務是獨立的常駐程式，不依賴網站有沒有人在用；它有沒有「成功」看狀態檔。",
+      "steps": [
+        { "from": "svc", "to": "svc", "t": "WinSW 把程式當作 Windows 服務啟動，載入 `{{configfile}}` 並做設定檢查；設定不符就拒絕啟動。" },
+        { "from": "svc", "to": "ext-source", "t": "每個週期做一次業務工作（取得資料、處理、轉拋…）。內容由業務決定，見「系統做什麼」。", "when": ["ext"] },
+        { "from": "svc", "to": "db", "t": "把結果用服務帳號寫進資料庫。", "when": ["database"] },
+        { "from": "svc", "to": "shared", "t": "成功後把「最後成功時間」與版本寫進 `{{datadir}}\\{{statusfile}}`。這是判斷服務有沒有在工作的依據，而不是服務是否 Running。" },
+        { "from": "svc", "to": "svc", "t": "失敗時記一行 ERROR 與 Traceback 到 `{{logdir}}\\{{svclog}}`，稍後下一輪重試——程式不會因此結束。" },
+        { "from": "svc", "to": "svc", "t": "收到停止訊號（停止服務、關機、升級）時，在 {{stoptimeout}} 秒內收尾結束。" }
+      ]
+    },
+    {
+      "id": "flow-release", "when": ["web", "services"],
+      "title": "升級與回滾",
+      "summary": "每個版本放在自己的資料夾，用一個連結決定哪一版在線上；設定、log、資料放在版本之外，換版不受影響。",
+      "steps": [
+        { "from": "", "to": "", "t": "部署助手把新版本放進 `releases\\<新版本>`，並在伺服器上依 `requirements.lock` 現地建立 `.venv`（不連外網）。" },
+        { "from": "", "to": "db", "t": "先更新資料庫（Migration）。{{migration}}", "when": ["database"] },
+        { "from": "", "to": "", "t": "把 `current` 連結切到新版本，重啟網站與背景服務。從這一刻起線上跑的是新版。" },
+        { "from": "", "to": "", "t": "回滾：把 `current` 指回前一個版本。`shared` 不動，所以設定、log、資料都還在。資料庫不會自動還原，所以回滾前要看 Migration 相容性。" }
+      ]
+    }
+  ]
+}

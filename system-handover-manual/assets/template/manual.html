@@ -1,0 +1,943 @@
+<!doctype html>
+<html lang="zh-Hant" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__MANUAL_TITLE__</title>
+<style>
+/* 色票與字體沿用 anti-ai-slop-ui 的 Platform Hub Style Seed：礦物紙面／玄武岩、群青鈷藍、朱砂紅；圓角只用 4/7/10/13 階梯。
+   字體不從網路載入（內網伺服器多半不能連外）：有安裝 Plus Jakarta Sans／Noto Sans TC／IBM Plex Mono 就用，沒有則落到 Windows 內建字體。 */
+:root {
+  --bg-canvas: #f1f2ed; --bg-surface: #ffffff; --bg-surface-subtle: #e8eae3; --bg-surface-muted: #dfe2d9; --bg-header: #12161b; --bg-ribbon: #191f26;
+  --text-primary: #14171a; --text-secondary: #394048; --text-muted: #616973; --text-faint: #8c949e;
+  --rule-color: #d5d8ce; --rule-strong: #14171a; --border-strong: #aab0a3;
+  --brand: #164e78; --brand-hover: #0f3959; --brand-soft: #eaf1f7; --brand-border: #b5cde0; --cinnabar: #d14828;
+  --ok-dot: #159957;
+  --warn-fg: #944600; --warn-bg: #fff6e5; --warn-border: #f2cf8d; --warn-dot: #d97706;
+  --bad-fg: #b42318; --bad-bg: #fef1f1; --bad-border: #f5bcbc; --bad-dot: #dc2626;
+  --glaze-teal-fg: #0b5e58; --glaze-teal-bg: #e6f4f1; --glaze-teal-bd: #add9d1; --glaze-teal-sig: #d14828;
+  --glaze-blue-fg: #144973; --glaze-blue-bg: #e8f1f8; --glaze-blue-bd: #b3cee5; --glaze-blue-sig: #d96b27;
+  --glaze-cyan-fg: #0a5875; --glaze-cyan-bg: #e6f4f9; --glaze-cyan-bd: #add7e8; --glaze-cyan-sig: #0b8a73;
+  --glaze-emerald-fg: #135c3d; --glaze-emerald-bg: #e7f4ed; --glaze-emerald-bd: #afd9c2; --glaze-emerald-sig: #d4820a;
+  --glaze-amber-fg: #874308; --glaze-amber-bg: #fbf1e3; --glaze-amber-bd: #e8cba3; --glaze-amber-sig: #c83e2b;
+  --glaze-slate-fg: #2c3540; --glaze-slate-bg: #eaedf0; --glaze-slate-bd: #c3cbd4; --glaze-slate-sig: #164e78;
+  --glaze-rose-fg: #94223c; --glaze-rose-bg: #fae9ed; --glaze-rose-bd: #e8b7c3; --glaze-rose-sig: #144973;
+  --shadow-drawer: 0 24px 48px -12px rgba(15, 19, 24, 0.32);
+  --font-sans: 'Plus Jakarta Sans', 'Noto Sans TC', 'Microsoft JhengHei UI', 'Microsoft JhengHei', 'PingFang TC', sans-serif;
+  --font-mono: 'IBM Plex Mono', 'Cascadia Mono', Consolas, 'Courier New', monospace;
+  --radius-xs: 4px; --radius-sm: 7px; --radius-md: 10px; --radius-lg: 13px;
+}
+html[data-theme="dark"] {
+  --bg-canvas: #0b0d10; --bg-surface: #13171d; --bg-surface-subtle: #1a2029; --bg-surface-muted: #232a36; --bg-header: #080a0d; --bg-ribbon: #0f1318;
+  --text-primary: #eef1f5; --text-secondary: #bcc4cf; --text-muted: #848f9e; --text-faint: #596370;
+  --rule-color: #222934; --rule-strong: #eef1f5; --border-strong: #374252;
+  --brand: #2b7ab8; --brand-hover: #3a8ecf; --brand-soft: rgba(43, 122, 184, 0.18); --brand-border: rgba(58, 142, 207, 0.38); --cinnabar: #eb5e3c;
+  --warn-fg: #fbbf24; --warn-bg: rgba(217, 119, 6, 0.16); --warn-border: rgba(251, 191, 36, 0.32);
+  --bad-fg: #f87171; --bad-bg: rgba(220, 38, 38, 0.16); --bad-border: rgba(248, 113, 113, 0.32);
+  --glaze-teal-fg: #38cbbd; --glaze-teal-bg: rgba(15, 118, 110, 0.2); --glaze-teal-bd: rgba(56, 203, 189, 0.3); --glaze-teal-sig: #f26849;
+  --glaze-blue-fg: #66b0ea; --glaze-blue-bg: rgba(22, 78, 120, 0.25); --glaze-blue-bd: rgba(102, 176, 234, 0.32); --glaze-blue-sig: #f59e0b;
+  --glaze-cyan-fg: #4ec5f1; --glaze-cyan-bg: rgba(10, 88, 117, 0.24); --glaze-cyan-bd: rgba(78, 197, 241, 0.3); --glaze-cyan-sig: #34d399;
+  --glaze-emerald-fg: #44cf92; --glaze-emerald-bg: rgba(19, 92, 61, 0.24); --glaze-emerald-bd: rgba(68, 207, 146, 0.3); --glaze-emerald-sig: #fbbf24;
+  --glaze-amber-fg: #f7b955; --glaze-amber-bg: rgba(135, 67, 8, 0.24); --glaze-amber-bd: rgba(247, 185, 85, 0.3); --glaze-amber-sig: #f87171;
+  --glaze-slate-fg: #cbd5e1; --glaze-slate-bg: rgba(51, 65, 85, 0.28); --glaze-slate-bd: rgba(148, 163, 184, 0.28); --glaze-slate-sig: #4ec5f1;
+  --glaze-rose-fg: #f47292; --glaze-rose-bg: rgba(148, 34, 60, 0.24); --glaze-rose-bd: rgba(244, 114, 146, 0.3); --glaze-rose-sig: #fbbf24;
+  --shadow-drawer: 0 24px 48px -12px rgba(0, 0, 0, 0.6);
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg-canvas); color: var(--text-primary); font-family: var(--font-sans); font-size: 15px; line-height: 1.7; font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
+h1, h2, h3, h4 { margin: 0; line-height: 1.3; font-weight: 700; letter-spacing: 0; }
+p { margin: 0 0 0.8em; }
+a { color: var(--brand); }
+code, pre, .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+code { font-size: 0.88em; background: var(--bg-surface-subtle); border-radius: var(--radius-xs); padding: 0.1em 0.38em; word-break: break-word; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+mark.todo { background: var(--bad-bg); color: var(--bad-fg); border: 1px solid var(--bad-border); border-radius: var(--radius-xs); padding: 0 0.35em; font-weight: 600; font-size: 0.92em; }
+.var { font-family: var(--font-mono); border-bottom: 1px dashed var(--border-strong); }
+.var.set { border-bottom-style: solid; border-bottom-color: var(--brand); color: var(--brand); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ── 頁首 ───────────────────────────────── */
+.mast { background: var(--bg-header); color: #eef1f5; position: sticky; top: 0; z-index: 30; }
+.mast-top { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; padding: 9px 24px; border-bottom: 1px solid #222934; font-size: 13px; }
+.mast-brand { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.04em; color: #8c949e; }
+.mast-name { font-weight: 700; font-size: 15px; }
+.mast-ver { font-family: var(--font-mono); font-size: 12px; border: 1px solid #374252; border-radius: var(--radius-xs); padding: 1px 7px; color: #bcc4cf; }
+.mast-spacer { flex: 1; }
+.mast-tools { display: flex; align-items: center; gap: 10px; padding: 8px 24px 10px; flex-wrap: wrap; position: relative; }
+.btn-ghost { white-space: nowrap; background: transparent; border: 1px solid #374252; color: #bcc4cf; border-radius: var(--radius-sm); padding: 3px 11px; font-size: 12.5px; }
+.btn-ghost:hover { border-color: #8c949e; color: #fff; }
+.search { position: relative; flex: 1 1 320px; max-width: 520px; }
+.search input { width: 100%; background: #191f26; border: 1px solid #374252; border-radius: var(--radius-sm); color: #eef1f5; padding: 7px 40px 7px 12px; font: inherit; font-size: 14px; }
+.search input::placeholder { color: #8c949e; }
+.search kbd { position: absolute; right: 9px; top: 50%; transform: translateY(-50%); font-family: var(--font-mono); font-size: 11px; color: #8c949e; border: 1px solid #374252; border-radius: var(--radius-xs); padding: 0 5px; }
+.results { position: absolute; left: 0; right: 0; top: calc(100% + 4px); background: var(--bg-surface); color: var(--text-primary); border: 1px solid var(--border-strong); border-radius: var(--radius-md); box-shadow: var(--shadow-drawer); max-height: 60vh; overflow: auto; z-index: 40; }
+.results[hidden] { display: none; }
+.res { display: grid; grid-template-columns: 64px 1fr; gap: 10px; width: 100%; text-align: left; background: transparent; border: 0; border-bottom: 1px solid var(--rule-color); padding: 9px 12px; }
+.res:last-child { border-bottom: 0; }
+.res:hover, .res:focus-visible { background: var(--brand-soft); }
+.res-type { font-size: 11.5px; color: var(--text-muted); font-family: var(--font-mono); padding-top: 2px; }
+.res-title { font-weight: 600; font-size: 14px; }
+.res-sub { font-size: 12.5px; color: var(--text-muted); display: block; line-height: 1.5; }
+.res-empty { padding: 14px; color: var(--text-muted); font-size: 14px; }
+.vars { display: flex; align-items: center; gap: 12px; font-size: 12.5px; color: #bcc4cf; flex-wrap: wrap; }
+.vars label { display: flex; align-items: center; gap: 6px; }
+.vars input, .vars select { background: #191f26; border: 1px solid #374252; border-radius: var(--radius-sm); color: #eef1f5; padding: 4px 8px; font-family: var(--font-mono); font-size: 12.5px; max-width: 220px; }
+.sample-strip { background: var(--warn-bg); color: var(--warn-fg); border-bottom: 1px solid var(--warn-border); padding: 7px 24px; font-size: 13px; }
+
+/* ── 版面 ───────────────────────────────── */
+.shell { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 44px; max-width: 1340px; margin: 0 auto; padding: 0 28px 80px; }
+.toc { position: sticky; top: 112px; align-self: start; padding: 28px 0 16px; max-height: calc(100vh - 112px); overflow: auto; }
+.toc ol { list-style: none; margin: 0; padding: 0; border-left: 2px solid var(--rule-color); }
+.toc a { display: grid; grid-template-columns: 30px 1fr; gap: 4px; align-items: baseline; padding: 7px 10px; margin-left: -2px; border-left: 2px solid transparent; color: var(--text-secondary); text-decoration: none; font-size: 14px; line-height: 1.4; }
+.toc a:hover { color: var(--text-primary); }
+.toc a .n { font-family: var(--font-mono); font-size: 12px; color: var(--text-faint); }
+.toc a.on { border-left-color: var(--rule-strong); color: var(--text-primary); font-weight: 700; }
+.toc a.on .n { color: var(--cinnabar); }
+.toc-foot { margin-top: 22px; font-size: 12px; color: var(--text-muted); line-height: 1.6; }
+.toc-foot .mono { color: var(--text-secondary); }
+main { min-width: 0; padding-top: 12px; }
+.chapter { border-top: 2px solid var(--rule-strong); margin-top: 52px; padding-top: 22px; scroll-margin-top: 110px; }
+.chapter:first-of-type { margin-top: 20px; }
+.chapter > header { display: grid; grid-template-columns: 68px 1fr; gap: 6px 16px; align-items: baseline; margin-bottom: 22px; }
+.chapter .num { font-family: var(--font-mono); font-size: 38px; line-height: 1; color: var(--text-faint); font-weight: 500; }
+.chapter h2 { font-size: 26px; }
+.chapter .lead { grid-column: 2; color: var(--text-secondary); margin: 0; max-width: 62ch; }
+.chapter h3 { font-size: 17px; margin: 30px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--rule-color); }
+.chapter h3:first-of-type { margin-top: 6px; }
+
+/* 待補：例外才大聲 */
+.pending { border: 1px solid var(--bad-border); border-left: 4px solid var(--bad-dot); background: var(--bad-bg); color: var(--bad-fg); border-radius: var(--radius-md); padding: 12px 16px; margin: 6px 0 4px; font-size: 14px; }
+.pending strong { font-size: 15px; }
+.pending details { margin-top: 6px; color: var(--text-secondary); }
+.pending summary { cursor: pointer; color: var(--bad-fg); }
+.pending ul { margin: 6px 0 0; padding-left: 20px; columns: 2; font-size: 13px; }
+
+/* 表格與清單：用細線與留白，不用卡片 */
+.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
+.tbl th { text-align: left; font-size: 12px; font-weight: 600; color: var(--text-muted); letter-spacing: 0.03em; padding: 6px 12px 6px 0; border-bottom: 2px solid var(--rule-strong); white-space: nowrap; }
+.tbl td { padding: 9px 12px 9px 0; border-bottom: 1px solid var(--rule-color); vertical-align: top; }
+.tbl td.k { font-family: var(--font-mono); font-size: 13px; white-space: nowrap; }
+.tbl tr.flash td { background: var(--brand-soft); transition: background 0.3s; }
+.tbl-wrap { overflow-x: auto; }
+.dl { display: grid; grid-template-columns: 112px 1fr; gap: 0; margin: 0; font-size: 14.5px; }
+.dl dt { color: var(--text-muted); font-size: 13px; padding: 9px 0; border-bottom: 1px solid var(--rule-color); }
+.dl dd { margin: 0; padding: 9px 0; border-bottom: 1px solid var(--rule-color); }
+.spread { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 40px; }
+.purpose { font-size: 19px; line-height: 1.65; margin: 0 0 18px; max-width: 46ch; }
+.step-q { display: grid; grid-template-columns: 30px 1fr; gap: 4px 10px; padding: 12px 0; border-bottom: 1px solid var(--rule-color); }
+.step-q:first-child { padding-top: 0; }
+.step-q .i { font-family: var(--font-mono); color: var(--cinnabar); font-weight: 600; }
+.step-q .why { color: var(--text-muted); font-size: 13.5px; margin: 2px 0 8px; }
+.cmdwrap { position: relative; }
+pre.cmd { margin: 6px 0; padding: 9px 62px 9px 12px; background: var(--bg-surface-subtle); border-left: 3px solid var(--border-strong); border-radius: 0 var(--radius-xs) var(--radius-xs) 0; overflow-x: auto; font-size: 12.5px; line-height: 1.55; white-space: pre-wrap; word-break: break-all; }
+pre.cmd code { background: transparent; padding: 0; font-size: inherit; }
+.copy { position: absolute; top: 9px; right: 6px; background: var(--bg-surface); border: 1px solid var(--border-strong); border-radius: var(--radius-xs); font-size: 11.5px; padding: 1px 8px; color: var(--text-secondary); }
+.copy:hover { border-color: var(--text-primary); color: var(--text-primary); }
+.copy.done { background: var(--glaze-emerald-bg); color: var(--glaze-emerald-fg); border-color: var(--glaze-emerald-bd); }
+.callout { border-left: 3px solid var(--border-strong); background: var(--bg-surface-subtle); padding: 8px 14px; margin: 10px 0; font-size: 14px; border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
+.callout.avoid { border-left-color: var(--bad-dot); background: var(--bad-bg); color: var(--bad-fg); }
+.callout.ok { border-left-color: var(--ok-dot); background: var(--glaze-emerald-bg); color: var(--glaze-emerald-fg); }
+.callout.risk { border-left-color: var(--warn-dot); background: var(--warn-bg); color: var(--warn-fg); }
+.callout b.lbl { display: block; font-size: 12px; letter-spacing: 0.04em; margin-bottom: 1px; }
+.tag { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; line-height: 1.6; padding: 0 8px; border-radius: var(--radius-xs); border: 1px solid var(--rule-color); color: var(--text-secondary); background: var(--bg-surface); white-space: nowrap; }
+.tag::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--text-faint); }
+.tag.high { color: var(--bad-fg); border-color: var(--bad-border); background: var(--bad-bg); }
+.tag.high::before { background: var(--bad-dot); }
+.tag.mid { color: var(--warn-fg); border-color: var(--warn-border); background: var(--warn-bg); }
+.tag.mid::before { background: var(--warn-dot); }
+.own { display: inline-block; font-size: 12px; line-height: 1.6; padding: 0 8px; border-radius: var(--radius-xs); border: 1px solid var(--glaze-slate-bd); background: var(--glaze-slate-bg); color: var(--glaze-slate-fg); white-space: nowrap; }
+.own-self { background: var(--glaze-emerald-bg); color: var(--glaze-emerald-fg); border-color: var(--glaze-emerald-bd); }
+.own-dev { background: var(--glaze-blue-bg); color: var(--glaze-blue-fg); border-color: var(--glaze-blue-bd); }
+.own-dba { background: var(--glaze-amber-bg); color: var(--glaze-amber-fg); border-color: var(--glaze-amber-bd); }
+.own-ad { background: var(--glaze-cyan-bg); color: var(--glaze-cyan-fg); border-color: var(--glaze-cyan-bd); }
+.own-infra { background: var(--glaze-rose-bg); color: var(--glaze-rose-fg); border-color: var(--glaze-rose-bd); }
+.btn { background: var(--bg-surface); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); padding: 6px 14px; font-size: 14px; }
+.btn:hover { border-color: var(--text-primary); }
+.btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 600; }
+.btn.primary:hover { background: var(--brand-hover); }
+.btn.small { padding: 2px 10px; font-size: 12.5px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; background: var(--bg-surface); border: 1px solid var(--border-strong); border-radius: var(--radius-xs); padding: 0 8px; line-height: 1.7; }
+button.chip:hover { border-color: var(--text-primary); }
+
+/* ── 架構圖 ───────────────────────────────── */
+.diagram-bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin-bottom: 10px; font-size: 14px; }
+.diagram-bar select { background: var(--bg-surface); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); padding: 4px 8px; font: inherit; font-size: 13.5px; max-width: 360px; color: var(--text-primary); }
+.diagram-scroll { overflow-x: auto; border-top: 1px solid var(--rule-color); border-bottom: 1px solid var(--rule-color); background: var(--bg-surface); }
+svg.arch { display: block; width: 100%; height: auto; font-family: var(--font-sans); }
+.arch .layer-label { font-size: 11px; fill: var(--text-muted); font-family: var(--font-mono); letter-spacing: 0.04em; }
+.arch .layer-rule { stroke: var(--rule-color); stroke-dasharray: 2 4; }
+.arch .edge { fill: none; stroke: var(--border-strong); stroke-width: 1.6; }
+.arch .edge.dash { stroke-dasharray: 5 4; }
+.arch .edge-label { font-size: 11.5px; fill: var(--text-secondary); paint-order: stroke; stroke: var(--bg-surface); stroke-width: 4px; stroke-linejoin: round; }
+.arch marker path { fill: var(--border-strong); }
+.arch .node { cursor: pointer; }
+.arch .node rect.card { fill: var(--bg-surface); stroke: var(--border-strong); stroke-width: 1.4; }
+.arch .node:hover rect.card { stroke: var(--text-primary); }
+.arch .node.sel rect.card { stroke: var(--text-primary); stroke-width: 2.6; }
+.arch .node.pend rect.card { stroke-dasharray: 5 3; stroke: var(--bad-dot); }
+.arch .node.hl rect.card { stroke: var(--cinnabar); stroke-width: 2.6; }
+.arch .node.dim, .arch .edge.dim, .arch .edge-label.dim { opacity: 0.32; }
+.arch .node .plate { fill: var(--g-bg); stroke: var(--g-bd); stroke-width: 1; }
+.arch .node .nm { font-size: 13px; font-weight: 700; fill: var(--text-primary); }
+.arch .node .sb { font-size: 10.5px; fill: var(--text-muted); font-family: var(--font-mono); }
+.arch .node .pt { font-size: 10.5px; fill: var(--bad-fg); font-weight: 700; }
+.emblem { color: var(--g-fg); --emblem-signal: var(--g-sig); }
+.svg-signal { fill: var(--emblem-signal, var(--cinnabar)); }
+.role-user { --g-fg: var(--glaze-slate-fg); --g-bg: var(--glaze-slate-bg); --g-bd: var(--glaze-slate-bd); --g-sig: var(--glaze-slate-sig); }
+.role-iis { --g-fg: var(--glaze-amber-fg); --g-bg: var(--glaze-amber-bg); --g-bd: var(--glaze-amber-bd); --g-sig: var(--glaze-amber-sig); }
+.role-web { --g-fg: var(--glaze-blue-fg); --g-bg: var(--glaze-blue-bg); --g-bd: var(--glaze-blue-bd); --g-sig: var(--glaze-blue-sig); }
+.role-service { --g-fg: var(--glaze-teal-fg); --g-bg: var(--glaze-teal-bg); --g-bd: var(--glaze-teal-bd); --g-sig: var(--glaze-teal-sig); }
+.role-db { --g-fg: var(--glaze-emerald-fg); --g-bg: var(--glaze-emerald-bg); --g-bd: var(--glaze-emerald-bd); --g-sig: var(--glaze-emerald-sig); }
+.role-shared { --g-fg: var(--glaze-slate-fg); --g-bg: var(--glaze-slate-bg); --g-bd: var(--glaze-slate-bd); --g-sig: var(--glaze-slate-sig); }
+.role-ad { --g-fg: var(--glaze-cyan-fg); --g-bg: var(--glaze-cyan-bg); --g-bd: var(--glaze-cyan-bd); --g-sig: var(--glaze-cyan-sig); }
+.role-external { --g-fg: var(--glaze-amber-fg); --g-bg: var(--glaze-amber-bg); --g-bd: var(--glaze-amber-bd); --g-sig: var(--glaze-amber-sig); }
+.role-agent { --g-fg: var(--glaze-teal-fg); --g-bg: var(--glaze-teal-bg); --g-bd: var(--glaze-teal-bd); --g-sig: var(--glaze-teal-sig); }
+.role-monitor { --g-fg: var(--glaze-rose-fg); --g-bg: var(--glaze-rose-bg); --g-bd: var(--glaze-rose-bd); --g-sig: var(--glaze-rose-sig); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; font-size: 12.5px; color: var(--text-secondary); }
+.legend span { display: inline-flex; align-items: center; gap: 5px; }
+.legend svg { width: 20px; height: 20px; }
+.diagram-note { font-size: 13.5px; color: var(--text-muted); margin: 8px 0 0; }
+
+/* 流程 */
+.tabs { display: flex; flex-wrap: wrap; gap: 0; border-bottom: 1px solid var(--rule-color); margin-bottom: 16px; }
+.tab { background: transparent; border: 0; border-bottom: 2px solid transparent; padding: 7px 14px; margin-bottom: -1px; font-size: 14px; color: var(--text-secondary); }
+.tab[aria-selected="true"] { border-bottom-color: var(--rule-strong); color: var(--text-primary); font-weight: 700; }
+ol.steps { list-style: none; margin: 0; padding: 0; counter-reset: s; }
+ol.steps li { counter-increment: s; display: grid; grid-template-columns: 34px 1fr; gap: 2px 8px; padding: 11px 0; border-bottom: 1px solid var(--rule-color); }
+ol.steps li::before { content: counter(s); font-family: var(--font-mono); font-size: 13px; color: var(--cinnabar); font-weight: 600; padding-top: 3px; }
+ol.steps .route { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12.5px; margin-bottom: 3px; }
+ol.steps .arrow { color: var(--text-faint); }
+
+/* 日常巡檢與緊急操作 */
+.rt { display: grid; grid-template-columns: 26px 1fr; gap: 4px 10px; padding: 12px 0; border-bottom: 1px solid var(--rule-color); }
+.rt input[type=checkbox] { margin-top: 6px; width: 16px; height: 16px; accent-color: var(--brand); }
+.rt .exp { font-size: 13.5px; color: var(--text-secondary); }
+.rt .exp b { color: var(--text-muted); font-weight: 600; margin-right: 4px; }
+details.op { border-bottom: 1px solid var(--rule-color); }
+details.op > summary { list-style: none; cursor: pointer; padding: 13px 0; display: flex; align-items: baseline; gap: 12px; font-weight: 700; font-size: 16px; }
+details.op > summary::-webkit-details-marker { display: none; }
+details.op > summary::before { content: "+"; font-family: var(--font-mono); width: 16px; color: var(--text-muted); }
+details.op[open] > summary::before { content: "−"; }
+details.op .body { padding: 0 0 18px 28px; }
+.use { color: var(--text-secondary); margin-bottom: 8px; }
+
+/* ── 疑難排除 ───────────────────────────────── */
+.ts { display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 32px; align-items: start; }
+.ts-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.ts-chips .chip[aria-pressed="true"] { background: var(--text-primary); color: var(--bg-surface); border-color: var(--text-primary); }
+.ts-group { font-size: 12px; color: var(--text-muted); letter-spacing: 0.04em; margin: 16px 0 4px; font-weight: 600; }
+.ts-item { display: block; width: 100%; text-align: left; background: transparent; border: 0; border-bottom: 1px solid var(--rule-color); border-left: 3px solid transparent; padding: 9px 8px 9px 10px; font-size: 14px; line-height: 1.5; }
+.ts-item:hover { background: var(--bg-surface-subtle); }
+.ts-item[aria-current="true"] { border-left-color: var(--cinnabar); background: var(--bg-surface); font-weight: 600; }
+.ts-item .tag { margin-top: 4px; }
+.wiz { position: sticky; top: 124px; max-height: calc(100vh - 140px); overflow: auto; background: var(--bg-surface); border: 1px solid var(--rule-color); border-top: 2px solid var(--rule-strong); border-radius: 0 0 var(--radius-md) var(--radius-md); padding: 20px 24px 22px; min-height: 280px; }
+.wiz-empty { color: var(--text-muted); padding: 30px 0; text-align: center; }
+.wiz h4 { font-size: 20px; margin-bottom: 8px; }
+.wiz .meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0 14px; font-size: 13px; color: var(--text-muted); }
+.wiz .symptom { color: var(--text-secondary); margin-bottom: 14px; }
+.wiz .sec { font-size: 12px; font-weight: 700; letter-spacing: 0.05em; color: var(--text-muted); margin: 18px 0 6px; }
+.wiz .acts { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; align-items: center; }
+.prog { display: flex; gap: 4px; margin: 0 0 14px; }
+.prog i { flex: 1; height: 4px; background: var(--rule-color); border-radius: var(--radius-xs); }
+.prog i.done { background: var(--text-faint); }
+.prog i.cur { background: var(--cinnabar); }
+.cause-no { font-family: var(--font-mono); font-size: 13px; color: var(--cinnabar); font-weight: 600; }
+ol.plain { margin: 6px 0; padding-left: 22px; }
+ol.plain li { margin-bottom: 4px; }
+.contact-line { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 8px 0; border-bottom: 1px solid var(--rule-color); font-size: 14px; }
+.print-only { display: none; }
+
+/* ── 右側詳情 ───────────────────────────────── */
+.drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(430px, 100vw); background: var(--bg-surface); border-left: 2px solid var(--rule-strong); box-shadow: var(--shadow-drawer); transform: translateX(105%); visibility: hidden; transition: transform 0.2s ease-out, visibility 0.2s; z-index: 50; display: flex; flex-direction: column; }
+.drawer.open { transform: none; visibility: visible; }
+.drawer-head { display: grid; grid-template-columns: 44px 1fr auto; gap: 12px; align-items: center; padding: 16px 18px; border-bottom: 1px solid var(--rule-color); }
+.drawer-head .emblem svg { width: 44px; height: 44px; display: block; }
+.drawer-head h3 { font-size: 18px; }
+.drawer-head .sub { font-size: 12.5px; color: var(--text-muted); font-family: var(--font-mono); }
+.drawer-body { overflow: auto; padding: 14px 20px 30px; font-size: 14.5px; }
+.drawer-body h5 { margin: 18px 0 6px; font-size: 12px; letter-spacing: 0.05em; color: var(--text-muted); font-weight: 700; }
+.drawer-body ul { margin: 0; padding-left: 20px; }
+.drawer-body li { margin-bottom: 4px; }
+.ts-link { display: block; width: 100%; text-align: left; background: transparent; border: 0; border-bottom: 1px solid var(--rule-color); padding: 8px 0; font-size: 14px; color: var(--brand); }
+.ts-link:hover { text-decoration: underline; }
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--bg-header); color: #fff; padding: 7px 16px; border-radius: var(--radius-sm); font-size: 13.5px; opacity: 0; pointer-events: none; transition: opacity 0.2s; z-index: 80; }
+.toast.show { opacity: 1; }
+.foot { margin-top: 70px; padding-top: 14px; border-top: 1px solid var(--rule-color); font-size: 12.5px; color: var(--text-muted); }
+
+/* 窄螢幕 */
+@media (max-width: 960px) {
+  .mast { position: static; }
+  .mast-brand { display: none; }
+  .shell { grid-template-columns: 1fr; gap: 0; padding: 0 16px 60px; }
+  .toc { position: static; max-height: none; padding: 12px 0; }
+  .toc ol { display: flex; flex-wrap: wrap; border-left: 0; gap: 2px 6px; }
+  .toc a { border: 1px solid var(--rule-color); border-radius: var(--radius-sm); margin: 0; padding: 4px 9px; }
+  .toc a.on { border-color: var(--rule-strong); }
+  .toc-foot { display: none; }
+  .spread, .ts { grid-template-columns: 1fr; }
+  .wiz { position: static; max-height: none; }
+  .chapter { scroll-margin-top: 16px; }
+  .chapter > header { grid-template-columns: 1fr; }
+  .chapter .lead { grid-column: 1; }
+  .pending ul { columns: 1; }
+}
+/* 列印：展開成完整手冊 */
+@media print {
+  .mast-tools, .toc, .drawer, .toast, .btn, .copy, .diagram-bar select, .ts-chips, .ts-list, .wiz, .tabs, .search { display: none !important; }
+  .mast { position: static; background: none; color: #000; }
+  .mast-top { border: 0; padding: 0 0 8px; }
+  .mast-brand, .mast-ver { color: #000; border-color: #000; }
+  body { background: #fff; color: #000; font-size: 11pt; }
+  .shell { display: block; padding: 0; max-width: none; }
+  .chapter { break-inside: auto; margin-top: 28px; }
+  .print-only { display: block; }
+  .ts { display: block; }
+  .wiz { position: static; max-height: none; }
+  details.op { break-inside: avoid; }
+  details.op > .body { display: block; }
+  pre.cmd { white-space: pre-wrap; border: 1px solid #999; }
+  .diagram-scroll { overflow: visible; }
+  svg.arch { min-width: 0; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .drawer { transition: none; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <!-- 每個徽章 48×48 四層：底板、中調切面、精密線條、互補信號點 -->
+    <symbol id="em-user" viewBox="0 0 48 48" fill="none">
+      <rect x="6" y="6" width="36" height="36" rx="9" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-width="1.7"/>
+      <path d="M12 38c0-7 5-11 12-11s12 4 12 11z" fill="currentColor" fill-opacity="0.26"/>
+      <circle cx="24" cy="18" r="6" stroke="currentColor" stroke-width="1.8"/>
+      <path d="M12 38c0-7 5-11 12-11s12 4 12 11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+      <circle cx="36" cy="12" r="3" class="svg-signal"/>
+    </symbol>
+    <symbol id="em-iis" viewBox="0 0 48 48" fill="none">
+      <rect x="7" y="8" width="34" height="32" rx="6" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-width="1.8"/>
+      <rect x="7" y="8" width="34" height="11" rx="5" fill="currentColor" fill-opacity="0.26"/>
+      <path d="M13 14h14M13 28h22M13 34h14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+      <circle cx="35" cy="14" r="3" class="svg-signal"/>
+    </symbol>
+    <symbol id="em-web" viewBox="0 0 48 48" fill="none">
+      <rect x="6" y="9" width="36" height="30" rx="5" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-width="1.8"/>
+      <path d="M6 14a5 5 0 0 1 5-5h26a5 5 0 0 1 5 5v5H6z" fill="currentColor" fill-opacity="0.26"/>
+      <path d="M12 27h16M12 33h10M6 19h36" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+      <circle cx="35" cy="31" r="3.2" class="svg-signal"/>
+    </symbol>
+    <symbol id="em-service" viewBox="0 0 48 48" fill="none">
+      <circle cx="24" cy="24" r="16" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-width="1.8"/>
+      <circle cx="24" cy="24" r="9" fill="currentColor" fill-opacity="0.26" stroke="currentColor" stroke-width="1.6"/>
+      <path d="M24 5v6M24 37v6M5 24h6M37 24h6M10.5 10.5l4 4M33.5 33.5l4 4M37.5 10.5l-4 4M14.5 33.5l-4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+      <circle cx="24" cy="24" r="3" class="svg-signal"/>
+    </symbol>
+    <symbol id="em-db" viewBox="0 0 48 48" fill="none">
+      <path d="M9 12v24c0 3.3 6.7 6 15 6s15-2.7 15-6V12" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-width="1.8"/>
+      <ellipse cx="24" cy="12" rx="15" ry="6" fill="currentColor" fill-opacity="0.26" stroke="currentColor" stroke-width="1.8"/>
+      <path d="M9 22c0 3.3 6.7 6 15 6s15-2.7 15-6M9 30c0 3.3 6.7 6 15 6s15-2.7 15-6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+      <circle cx="33" cy="12" r="2.6" class="svg-signal"/>
+    </symbol>
+    <symbol id="em-shared" viewBox="0 0 48 48" fill="none">
+      <path d="M6 14a3 3 0 0 1 3-3h10l4 5h16a3 3 0 0 1 3 3v17a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3z" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+      <path d="M6 22h36v14a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3z" fill="currentColor" fill-opacity="0.26"/>
+      <path d="M13 30h12M13 34h8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+      <circle cx="35" cy="31" r="3" class="svg-signal"/>
+    </symbol>
+    <symbol id="em-ad" viewBox="0 0 48 48" fill="none">
+      <path d="M24 5l15 5v11c0 9.5-6.2 16.5-15 20C15.2 37.5 9 30.5 9 21V10z" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+      <path d="M24 5l15 5v11c0 9.5-6.2 16.5-15 20z" fill="currentColor" fill-opacity="0.26"/>
+      <path d="M17 23l5 5 9-10" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="35" cy="37" r="3" class="svg-signal"/>
+    </symbol>
+    <symbol id="em-external" viewBox="0 0 48 48" fill="none">
+      <rect x="6" y="14" width="26" height="26" rx="6" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-width="1.8"/>
+      <rect x="6" y="14" width="26" height="9" rx="4" fill="currentColor" fill-opacity="0.26"/>
+      <path d="M26 22L40 8M31 8h9v9" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="19" cy="32" r="3" class="svg-signal"/>
+    </symbol>
+    <symbol id="em-agent" viewBox="0 0 48 48" fill="none">
+      <path d="M8 12a5 5 0 0 1 5-5h22a5 5 0 0 1 5 5v16a5 5 0 0 1-5 5H21l-8 7v-7a5 5 0 0 1-5-5z" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+      <path d="M8 12a5 5 0 0 1 5-5h22a5 5 0 0 1 5 5v6H8z" fill="currentColor" fill-opacity="0.26"/>
+      <path d="M15 24h10M15 29h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+      <circle cx="33" cy="14" r="3" class="svg-signal"/>
+    </symbol>
+    <symbol id="em-monitor" viewBox="0 0 48 48" fill="none">
+      <rect x="5" y="9" width="38" height="26" rx="5" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-width="1.8"/>
+      <rect x="5" y="9" width="38" height="9" rx="4" fill="currentColor" fill-opacity="0.26"/>
+      <path d="M10 28h8l3-6 5 11 3-5h9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M17 41h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+      <circle cx="37" cy="13.5" r="2.5" class="svg-signal"/>
+    </symbol>
+    <marker id="arr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M1 1.5L9 5L1 8.5z"/></marker>
+  </defs>
+</svg>
+
+<header class="mast">
+  <div class="mast-top">
+    <span class="mast-brand">接手手冊</span>
+    <span class="mast-name" id="mName"></span>
+    <span class="mast-ver" id="mVer"></span>
+    <span class="mast-spacer"></span>
+    <button class="btn-ghost" id="btnTheme" type="button">深色</button>
+    <button class="btn-ghost" id="btnPrint" type="button">列印／存成 PDF</button>
+  </div>
+  <div class="mast-tools">
+    <div class="search">
+      <label class="sr" for="q">搜尋手冊</label>
+      <input id="q" type="search" autocomplete="off" placeholder="搜尋症狀、錯誤訊息、設定項目、端點…" aria-controls="results">
+      <kbd>/</kbd>
+      <div class="results" id="results" hidden></div>
+    </div>
+    <div class="vars" id="vars"></div>
+  </div>
+</header>
+<div class="sample-strip" id="sampleStrip" hidden></div>
+
+<div class="shell">
+  <nav class="toc" id="toc" aria-label="手冊目錄"></nav>
+  <main id="main"></main>
+</div>
+
+<aside class="drawer" id="drawer" aria-hidden="true" aria-label="元件詳情"></aside>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script id="manual-data" type="application/json">__MANUAL_DATA__</script>
+<script>
+(function () {
+  'use strict';
+  const M = JSON.parse(document.getElementById('manual-data').textContent);
+  const $ = (s, r) => (r || document).querySelector(s);
+  const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+  const SVGNS = 'http://www.w3.org/2000/svg';
+  const OWN = M.meta.ownerLabels || {};
+  const SEV = { high: '影響全部使用者', mid: '影響部分功能', low: '個別使用者' };
+
+  /* ── 小工具 ── */
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem('handover:' + M.meta.application + ':' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem('handover:' + M.meta.application + ':' + k, JSON.stringify(v)); } catch (e) { /* 檔案模式下可能不允許 */ } }
+  };
+  function add(el, c) {
+    if (c == null || c === false) return;
+    if (Array.isArray(c)) { c.forEach(function (x) { add(el, x); }); return; }
+    el.appendChild(c.nodeType ? c : document.createTextNode(String(c)));
+  }
+  function h(tag, props) {
+    const el = document.createElement(tag);
+    if (props) Object.keys(props).forEach(function (k) {
+      const v = props[k];
+      if (v == null || v === false) return;
+      if (k === 'class') el.className = v;
+      else if (k === 'text') el.textContent = v;
+      else if (k.slice(0, 2) === 'on') el.addEventListener(k.slice(2), v);
+      else if (k === 'value' || k === 'checked' || k === 'disabled') el[k] = v;
+      else el.setAttribute(k, v === true ? '' : v);
+    });
+    for (let i = 2; i < arguments.length; i++) add(el, arguments[i]);
+    return el;
+  }
+  function s(tag, attrs) {
+    const el = document.createElementNS(SVGNS, tag);
+    if (attrs) Object.keys(attrs).forEach(function (k) { el.setAttribute(k, attrs[k]); });
+    for (let i = 2; i < arguments.length; i++) add(el, arguments[i]);
+    return el;
+  }
+  const byId = (list, id) => list.filter(function (x) { return x.id === id; })[0];
+
+  /* ── 變數（主機、服務）與富文字 ── */
+  const vars = { host: store.get('host', ''), service: store.get('service', '') };
+  if (!vars.service || M.meta.services.indexOf(vars.service) < 0) vars.service = M.meta.services[0] || '';
+  const PLACE = { host: '<主機>', service: '<服務名稱>' };
+  function varSpan(name) { return h('span', { class: 'var' + (vars[name] ? ' set' : ''), 'data-var': name, text: vars[name] || PLACE[name] }); }
+  function fillVars(str) { return String(str).replace(/\{\{host\}\}/g, vars.host || PLACE.host).replace(/\{\{service\}\}/g, vars.service || PLACE.service); }
+  function withVars(text) {
+    const f = document.createDocumentFragment();
+    String(text).split(/(\{\{(?:host|service)\}\})/).forEach(function (p) {
+      if (!p) return;
+      const m = p.match(/^\{\{(host|service)\}\}$/);
+      f.appendChild(m ? varSpan(m[1]) : document.createTextNode(p));
+    });
+    return f;
+  }
+  function rich(text) {
+    const f = document.createDocumentFragment();
+    if (text == null) return f;
+    String(text).split(/(`[^`]+`|\*\*[^*]+\*\*|\{\{(?:host|service)\}\}|待補)/).forEach(function (p) {
+      if (!p) return;
+      if (p.length > 2 && p[0] === '`') f.appendChild(h('code', null, withVars(p.slice(1, -1))));
+      else if (p.length > 4 && p.slice(0, 2) === '**') f.appendChild(h('strong', { text: p.slice(2, -2) }));
+      else if (p === '待補') f.appendChild(h('mark', { class: 'todo', text: '待補' }));
+      else f.appendChild(withVars(p));
+    });
+    return f;
+  }
+  const P = (text, cls) => h('p', { class: cls }, rich(text));
+  function refreshVars() {
+    $$('.var[data-var]').forEach(function (el) { const n = el.getAttribute('data-var'); el.textContent = vars[n] || PLACE[n]; el.classList.toggle('set', !!vars[n]); });
+  }
+  function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(function () { t.classList.remove('show'); }, 1600); }
+  function copyText(text, btn) {
+    const done = function () { toast('已複製'); if (btn) { btn.classList.add('done'); btn.textContent = '已複製'; setTimeout(function () { btn.classList.remove('done'); btn.textContent = '複製'; }, 1400); } };
+    if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(text).then(done, function () { legacy(); }); } else { legacy(); }
+    function legacy() {
+      const ta = h('textarea', { style: 'position:fixed;opacity:0' }); ta.value = text; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); done(); } catch (e) { toast('請手動選取複製'); }
+      ta.remove();
+    }
+  }
+  function cmdBlock(raw) {
+    if (!raw) return null;
+    const btn = h('button', { class: 'copy', type: 'button', 'aria-label': '複製指令', text: '複製', onclick: function () { copyText(fillVars(raw), btn); } });
+    return h('div', { class: 'cmdwrap' }, h('pre', { class: 'cmd' }, h('code', null, withVars(raw))), btn);
+  }
+  function stepList(steps) {
+    return h('ol', { class: 'plain' }, (steps || []).map(function (st) { return h('li', null, rich(st.t), cmdBlock(st.c)); }));
+  }
+  function ownerBadge(code) {
+    const c = (M.contacts || []).filter(function (x) { return x.id === code; })[0];
+    const name = c && c.name && c.name !== '待補' ? '：' + c.name : '';
+    return h('span', { class: 'own own-' + code, text: (OWN[code] || code) + name });
+  }
+  function sevTag(sev) { return h('span', { class: 'tag ' + (sev || 'low'), text: SEV[sev] || SEV.low }); }
+  function emblem(role, size) {
+    const el = s('svg', { viewBox: '0 0 48 48', width: size, height: size, 'aria-hidden': 'true' }, s('use', { href: '#em-' + role }));
+    return el;
+  }
+
+  /* ── 章節骨架 ── */
+  const CHAPTERS = [
+    ['ch-overview', '總覽', '系統做什麼、現在是哪一版，以及出事時先看哪三件事。'],
+    ['ch-arch', '架構與流程圖', '點任何一個元件，看它做什麼、怎麼確認正常、壞了長什麼樣。'],
+    ['ch-flow', '關鍵流程', '一個請求、一次登入、一輪背景工作、一次升級，每一步發生什麼事。'],
+    ['ch-dirs', '目錄與設定', '檔案放在哪、哪些不能手動改、設定項目與端點。'],
+    ['ch-routine', '日常巡檢', '每天或接手時花五分鐘確認系統是好的。'],
+    ['ch-ts', '疑難排除', '從症狀出發，逐項排除可能原因，直接看到處理方式與該找誰。'],
+    ['ch-ops', '緊急操作', '重啟、暫停、回滾、收集故障資料——每個動作的做法、風險與驗證。'],
+    ['ch-handover', '接手檢核與聯絡', '確認自己真的準備好了，以及升級時該找的人。'],
+    ['ch-code', '程式地圖與變更履歷', '需要更深入時才看：程式檔案各做什麼、這個系統改過什麼。']
+  ];
+  const pad = (n) => (n < 10 ? '0' : '') + n;
+  function chapter(i, body) {
+    const c = CHAPTERS[i];
+    return h('section', { class: 'chapter', id: c[0], 'aria-labelledby': c[0] + '-h' },
+      h('header', null, h('span', { class: 'num', text: pad(i + 1) }), h('h2', { id: c[0] + '-h', text: c[1] }), h('p', { class: 'lead', text: c[2] })), body);
+  }
+  function table(heads, rows, cls) {
+    return h('div', { class: 'tbl-wrap' }, h('table', { class: 'tbl ' + (cls || '') },
+      h('thead', null, h('tr', null, heads.map(function (x) { return h('th', { text: x }); }))),
+      h('tbody', null, rows)));
+  }
+
+  /* ── 01 總覽 ── */
+  function renderOverview() {
+    const o = M.overview;
+    const left = h('div', null,
+      h('p', { class: 'purpose' }, rich(o.purpose)),
+      h('dl', { class: 'dl' },
+        h('dt', { text: '給誰用' }), h('dd', null, rich(o.users)),
+        h('dt', { text: '停擺的影響' }), h('dd', null, rich(o.impact)),
+        h('dt', { text: '上游' }), h('dd', null, rich(o.upstream)),
+        h('dt', { text: '下游' }), h('dd', null, rich(o.downstream))),
+      (o.notes || []).length ? h('ul', null, o.notes.map(function (n) { return h('li', null, rich(n)); })) : null);
+    const right = h('div', null,
+      h('h3', { text: '出事先看這三件事' }),
+      M.quick.map(function (q, i) { return h('div', { class: 'step-q' }, h('span', { class: 'i', text: String(i + 1) }), h('div', null, h('strong', { text: q.t }), h('div', { class: 'why' }, rich(q.why)), cmdBlock(q.c))); }),
+      h('h3', { text: '系統資料' }),
+      h('dl', { class: 'dl' }, M.identity.map(function (r) { return [h('dt', { text: r[0] }), h('dd', null, rich(r[1]))]; })));
+    const kids = [];
+    if (M.pending.length) {
+      kids.push(h('div', { class: 'pending', role: 'alert' },
+        h('strong', { text: '還有 ' + M.pending.length + ' 處待補，接手前請先補齊' }),
+        h('div', { text: '標示「待補」的是無法從程式推得、必須由人填的資訊（用途、窗口、上下游…）。補在 content.json 後重新產生手冊。' }),
+        h('details', null, h('summary', { text: '看是哪些' }), h('ul', null, M.pending.map(function (p) { return h('li', { text: p.where }); })))));
+    }
+    kids.push(h('div', { class: 'spread' }, left, right));
+    return chapter(0, kids);
+  }
+
+  /* ── 02 架構圖 ── */
+  const diag = { sel: null, hl: null };
+  function fit(text, maxPx, fs) {
+    let w = 0, out = '';
+    for (const ch of String(text)) { const cw = ch.charCodeAt(0) > 255 ? fs : fs * 0.58; if (w + cw > maxPx) return out + '…'; w += cw; out += ch; }
+    return out;
+  }
+  function drawArch() {
+    const A = M.arch, N = A.nodes;
+    if (!N.length) return h('p', { class: 'diagram-note', style: 'padding:16px', text: '沒有偵測到可繪製的元件。請在 content.json 的 architecture.nodes 補上。' });
+    const NW = 200, NH = 68, COLW = 282, GY = 28, PX = 12, PB = 16;
+    const longEdges = A.edges.filter(function (e) { const a = N.filter(function (n) { return n.id === e.from; })[0], b = N.filter(function (n) { return n.id === e.to; })[0]; return a && b && Math.abs(a.layer - b.layer) > 1; }).length;
+    const LANE0 = 36, LANEGAP = 15, PT = longEdges ? LANE0 + LANEGAP * longEdges + 8 : 40;
+    const cols = Array.from(new Set(N.map(function (n) { return n.layer; }))).sort();
+    const colOf = {}; cols.forEach(function (l, i) { colOf[l] = i; });
+    const rows = {}; N.forEach(function (n) { const c = colOf[n.layer]; (rows[c] = rows[c] || []).push(n); });
+    const maxRows = Math.max.apply(null, Object.keys(rows).map(function (k) { return rows[k].length; }));
+    const W = PX * 2 + (cols.length - 1) * COLW + NW;
+    const bodyH = maxRows * NH + (maxRows - 1) * GY;
+    const H = PT + bodyH + PB;
+    const pos = {};
+    Object.keys(rows).forEach(function (c) {
+      const list = rows[c]; const total = list.length * NH + (list.length - 1) * GY; const y0 = PT + (bodyH - total) / 2;
+      list.forEach(function (n, r) { pos[n.id] = { x: PX + c * COLW, y: y0 + r * (NH + GY), col: +c }; });
+    });
+    const svg = s('svg', { class: 'arch', viewBox: '0 0 ' + W + ' ' + H, role: 'group', 'aria-label': '系統架構圖：點擊元件看詳情', style: 'max-width:' + Math.round(W * 1.08) + 'px;min-width:' + Math.min(W, 760) + 'px' });
+    cols.forEach(function (l, i) {
+      const lay = A.layers.filter(function (x) { return x.id === l; })[0];
+      svg.appendChild(s('text', { class: 'layer-label', x: PX + i * COLW, y: 18 }, lay ? lay.label : ''));
+      if (i > 0) svg.appendChild(s('line', { class: 'layer-rule', x1: PX + i * COLW - (COLW - NW) / 2, x2: PX + i * COLW - (COLW - NW) / 2, y1: 8, y2: H - 6 }));
+    });
+    // 同一側的連線錯開，避免疊在一起
+    const slot = {}; const count = {};
+    A.edges.forEach(function (e) {
+      const a = pos[e.from], b = pos[e.to]; if (!a || !b) return;
+      const sideA = a.col <= b.col ? 'R' : 'L', sideB = a.col <= b.col ? 'L' : 'R';
+      count[e.from + sideA] = (count[e.from + sideA] || 0) + 1; count[e.to + sideB] = (count[e.to + sideB] || 0) + 1;
+    });
+    const used = {}; let lane = 0;
+    const edgeEls = [], labelEls = [];
+    A.edges.forEach(function (e, idx) {
+      const a = pos[e.from], b = pos[e.to]; if (!a || !b) return;
+      const fwd = a.col <= b.col;
+      const sA = e.from + (fwd ? 'R' : 'L'), sB = e.to + (fwd ? 'L' : 'R');
+      const iA = used[sA] = (used[sA] || 0) + 1, iB = used[sB] = (used[sB] || 0) + 1;
+      const offA = (iA - (count[sA] + 1) / 2) * 12, offB = (iB - (count[sB] + 1) / 2) * 12;
+      let x1 = a.x + (fwd ? NW : 0), y1 = a.y + NH / 2 + offA, x2 = b.x + (fwd ? 0 : NW), y2 = b.y + NH / 2 + offB, d, lx, ly;
+      const dc = Math.abs(a.col - b.col);
+      if (dc === 0) {
+        x1 = a.x + NW / 2; x2 = b.x + NW / 2; y1 = a.y + (a.y < b.y ? NH : 0); y2 = b.y + (a.y < b.y ? 0 : NH);
+        d = 'M' + x1 + ' ' + y1 + ' L' + x2 + ' ' + y2; lx = x1 + 6; ly = (y1 + y2) / 2 + 3;
+      } else if (dc === 1) {
+        const dx = (x2 - x1) * 0.45;
+        d = 'M' + x1 + ' ' + y1 + ' C' + (x1 + dx) + ' ' + y1 + ',' + (x2 - dx) + ' ' + y2 + ',' + x2 + ' ' + y2; lx = (x1 + x2) / 2; ly = (y1 + y2) / 2 - 5;
+      } else {
+        const ly0 = LANE0 + (lane++) * LANEGAP; const g = fwd ? 14 : -14;
+        d = 'M' + x1 + ' ' + y1 + ' L' + (x1 + g) + ' ' + y1 + ' L' + (x1 + g) + ' ' + ly0 + ' L' + (x2 - g) + ' ' + ly0 + ' L' + (x2 - g) + ' ' + y2 + ' L' + x2 + ' ' + y2;
+        lx = (x1 + x2) / 2; ly = ly0 - 4;
+      }
+      const path = s('path', { class: 'edge' + (e.dash ? ' dash' : ''), d: d, 'marker-end': 'url(#arr)', 'data-from': e.from, 'data-to': e.to });
+      const lab = s('text', { class: 'edge-label', x: lx, y: ly, 'text-anchor': 'middle', 'data-from': e.from, 'data-to': e.to }, e.label);
+      edgeEls.push(path); labelEls.push(lab);
+    });
+    edgeEls.forEach(function (p) { svg.appendChild(p); });
+    labelEls.forEach(function (p) { svg.appendChild(p); });
+    N.forEach(function (n) {
+      const p = pos[n.id];
+      const g = s('g', { class: 'node role-' + n.role + (n.pending ? ' pend' : ''), 'data-id': n.id, 'data-role': n.role, tabindex: 0, role: 'button', 'aria-label': n.label + '：' + (n.sub || '') + '，按 Enter 看詳情', transform: 'translate(' + p.x + ' ' + p.y + ')' });
+      g.appendChild(s('rect', { class: 'card', width: NW, height: NH, rx: 10 }));
+      g.appendChild(s('rect', { class: 'plate', x: 10, y: 14, width: 40, height: 40, rx: 7 }));
+      const em = s('svg', { class: 'emblem', x: 12, y: 16, width: 36, height: 36, viewBox: '0 0 48 48' }, s('use', { href: '#em-' + n.role }));
+      g.appendChild(em);
+      g.appendChild(s('text', { class: 'nm', x: 60, y: 31 }, fit(n.label, NW - 70, 13)));
+      g.appendChild(s('text', { class: 'sb', x: 60, y: 48 }, fit(n.sub || '', NW - 70, 10.5)));
+      if (n.pending) g.appendChild(s('text', { class: 'pt', x: NW - 8, y: 15, 'text-anchor': 'end' }, '待補'));
+      g.addEventListener('click', function () { openNode(n.id); });
+      g.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openNode(n.id); } });
+      svg.appendChild(g);
+    });
+    return svg;
+  }
+  function paintDiagram() {
+    $$('.arch .node').forEach(function (g) {
+      const id = g.getAttribute('data-id'), role = g.getAttribute('data-role');
+      g.classList.toggle('sel', diag.sel === id);
+      const on = diag.hl && (diag.hl.roles.indexOf(role) >= 0);
+      g.classList.toggle('hl', !!on);
+      g.classList.toggle('dim', !!(diag.hl && !on && diag.sel !== id));
+    });
+    $$('.arch .edge, .arch .edge-label').forEach(function (e) {
+      const a = e.getAttribute('data-from'), b = e.getAttribute('data-to');
+      const hit = diag.hl && $$('.arch .node.hl').some(function (g) { const id = g.getAttribute('data-id'); return id === a || id === b; });
+      e.classList.toggle('dim', !!(diag.hl && !hit));
+    });
+  }
+  function setHighlight(entry) {
+    diag.hl = entry ? { id: entry.id, roles: entry.touch.concat(entry.touch.indexOf('external') >= 0 ? ['external'] : []) } : null;
+    const sel = $('#symsel'); if (sel) sel.value = entry ? entry.id : '';
+    const note = $('#symnote');
+    if (note) { note.textContent = ''; if (entry) { note.appendChild(document.createTextNode('圖上標紅的是「' + entry.title + '」可能牽涉的元件。')); note.appendChild(h('button', { class: 'btn small', type: 'button', text: '開啟排除精靈', onclick: function () { openTs(entry.id); scrollToCh('ch-ts'); } })); } }
+    paintDiagram();
+  }
+  function renderArch() {
+    const roles = M.arch.roles; const present = {}; M.arch.nodes.forEach(function (n) { present[n.role] = 1; });
+    const sel = h('select', { id: 'symsel', 'aria-label': '選一個症狀，在圖上標出相關元件', onchange: function () { setHighlight(byId(M.ts.entries, this.value) || null); } },
+      h('option', { value: '', text: '— 選一個症狀，在圖上標出相關元件 —' }),
+      M.ts.entries.map(function (e) { return h('option', { value: e.id, text: e.title }); }));
+    const bar = h('div', { class: 'diagram-bar' }, h('label', { for: 'symsel', text: '症狀對照：' }), sel,
+      h('button', { class: 'btn small', type: 'button', text: '清除標示', onclick: function () { setHighlight(null); } }));
+    const legend = h('div', { class: 'legend' }, Object.keys(present).map(function (r) {
+      return h('span', { class: 'role-' + r }, h('span', { class: 'emblem' }, emblem(r, 20)), roles[r] || r);
+    }));
+    const wrap = h('div', { class: 'diagram-scroll' }, drawArch());
+    return chapter(1, [bar, wrap, legend, h('p', { class: 'diagram-note', id: 'symnote' }),
+      h('p', { class: 'diagram-note', text: '實線是日常資料流向，虛線是只在特定情況使用的路徑。紅色虛線框的元件是「待補」：需要人補上業務資訊。' })]);
+  }
+  function openNode(id) {
+    const n = byId(M.arch.nodes, id); if (!n) return;
+    diag.sel = id; paintDiagram();
+    const d = $('#drawer');
+    d.textContent = '';
+    d.appendChild(h('div', { class: 'drawer-head role-' + n.role },
+      h('span', { class: 'emblem' }, emblem(n.role, 44)),
+      h('div', null, h('h3', { text: n.label }), h('div', { class: 'sub', text: (M.arch.roles[n.role] || n.role) + (n.sub ? ' · ' + n.sub : '') })),
+      h('button', { class: 'btn small', type: 'button', text: '關閉', onclick: closeDrawer })));
+    const rel = (n.ts || []).map(function (tid) { return byId(M.ts.entries, tid); }).filter(Boolean);
+    d.appendChild(h('div', { class: 'drawer-body' },
+      P(n.desc),
+      h('h5', { text: '怎麼確認它正常' }), h('ul', null, (n.ok || []).map(function (x) { return h('li', null, rich(x)); })),
+      h('h5', { text: '壞了會看到什麼' }), h('ul', null, (n.bad || []).map(function (x) { return h('li', null, rich(x)); })),
+      (n.where || []).length ? [h('h5', { text: '位置與設定' }), h('dl', { class: 'dl', style: 'grid-template-columns:80px 1fr;font-size:13.5px' }, n.where.map(function (w) { return [h('dt', { text: w.k }), h('dd', null, rich(w.v))]; }))] : null,
+      rel.length ? [h('h5', { text: '相關的疑難排除（' + rel.length + '）' }), rel.map(function (e) { return h('button', { class: 'ts-link', type: 'button', text: e.title, onclick: function () { closeDrawer(); openTs(e.id); scrollToCh('ch-ts'); } }); })] : null));
+    d.classList.add('open'); d.setAttribute('aria-hidden', 'false');
+  }
+  function closeDrawer() { const d = $('#drawer'); d.classList.remove('open'); d.setAttribute('aria-hidden', 'true'); diag.sel = null; paintDiagram(); }
+
+  /* ── 03 流程 ── */
+  let flowSel = M.flows.length ? M.flows[0].id : null;
+  function nodeChip(id) {
+    const n = byId(M.arch.nodes, id); if (!n) return null;
+    return h('button', { class: 'chip role-' + n.role, type: 'button', title: '看這個元件的詳情', onclick: function () { openNode(id); } }, h('span', { class: 'emblem' }, emblem(n.role, 16)), n.label);
+  }
+  function renderFlow() {
+    const tabs = h('div', { class: 'tabs', role: 'tablist' }, M.flows.map(function (f) {
+      return h('button', { class: 'tab', role: 'tab', type: 'button', 'aria-selected': String(f.id === flowSel), text: f.title, onclick: function () { flowSel = f.id; redraw('ch-flow'); } });
+    }));
+    const f = byId(M.flows, flowSel) || M.flows[0];
+    const body = f ? [P(f.summary, 'diagram-note'), h('ol', { class: 'steps' }, f.steps.map(function (st) {
+      const a = nodeChip(st.from), b = nodeChip(st.to);
+      return h('li', { id: 'flow-' + f.id }, h('div', null,
+        (a || b) ? h('div', { class: 'route' }, a, (a && b && st.from !== st.to) ? h('span', { class: 'arrow', text: '→' }) : null, (st.from !== st.to) ? b : null) : null,
+        P(st.t)));
+    }))] : [P('這個系統沒有可顯示的流程。')];
+    return chapter(2, [tabs, body]);
+  }
+
+  /* ── 04 目錄與設定 ── */
+  function renderDirs() {
+    const dirs = table(['路徑', '放什麼', '誰寫入'], M.dirs.map(function (d) { return h('tr', null, h('td', { class: 'k' }, h('code', { text: d.path })), h('td', null, rich(d.meaning)), h('td', { text: d.rw })); }));
+    const filter = h('input', { type: 'search', placeholder: '篩選設定項目…', 'aria-label': '篩選設定項目', style: 'margin:0 0 8px;padding:5px 10px;border:1px solid var(--border-strong);border-radius:var(--radius-sm);background:var(--bg-surface);color:var(--text-primary);font:inherit;font-size:14px;width:260px', oninput: function () {
+      const q = this.value.trim().toLowerCase(); $$('#cfgBody tr').forEach(function (tr) { tr.hidden = q && tr.textContent.toLowerCase().indexOf(q) < 0; });
+    } });
+    const cfgTable = M.config.length ? h('div', null, filter, (function () { const t = table(['項目', '說明', '改了要重啟？', '預設'], M.config.map(function (c) {
+      return h('tr', { id: 'cfg-' + c.key }, h('td', { class: 'k' }, c.key, c.secret ? h('div', null, h('span', { class: 'own own-dba', text: '機密' })) : null), h('td', null, rich(c.desc)), h('td', { text: c.restart }), h('td', { class: 'k' }, c.secret ? '（不顯示）' : (c.default || '—')));
+    })); $('tbody', t).id = 'cfgBody'; return t; })()) : P('專案沒有 .env.example，設定項目表是空的。', 'diagram-note');
+    const inj = table(['環境變數', '部署助手注入的值'], M.injected.map(function (i) { return h('tr', null, h('td', { class: 'k', text: i.key }), h('td', null, rich(i.desc))); }));
+    const eps = M.endpoints.length ? table(['方法', '路徑', '做什麼', '登入', '來源'], M.endpoints.map(function (e, i) {
+      return h('tr', { id: 'ep-' + i }, h('td', { class: 'k', text: e.method }), h('td', { class: 'k', text: e.path }), h('td', null, rich(e.desc || '')), h('td', { text: e.auth || '' }), h('td', { class: 'k', style: 'color:var(--text-muted);font-size:12px', text: e.source || '' }));
+    })) : P('沒有掃到網站端點。', 'diagram-note');
+    return chapter(3, [h('h3', { text: '資料夾' }), dirs, h('h3', { text: '設定項目（.env）' }), P('設定檔位置見上表。含密碼，只有被授權的人可以開啟；本手冊不顯示任何機密值。', 'diagram-note'), cfgTable,
+      h('h3', { text: '部署助手注入的環境變數' }), P('這些由部署助手在正式環境提供，不寫在 .env 裡；程式讀它們來決定檔案放哪。', 'diagram-note'), inj,
+      h('h3', { text: '網站端點' }), eps]);
+  }
+
+  /* ── 05 日常巡檢 ── */
+  function renderRoutine() {
+    return chapter(4, M.routine.map(function (r) {
+      return h('div', { class: 'rt', id: 'routine-' + r.id }, h('input', { type: 'checkbox', 'aria-label': r.title }),
+        h('div', null, h('strong', { text: r.title }), cmdBlock(r.cmd), h('div', { class: 'exp' }, h('b', { text: '預期' }), rich(r.expect))));
+    }));
+  }
+
+  /* ── 06 疑難排除 ── */
+  const ts = { id: null, mode: 'first', i: 0, mod: 'all' };
+  function renderTs() {
+    const chips = h('div', { class: 'ts-chips', role: 'group', 'aria-label': '依模組篩選' }, [{ id: 'all', label: '全部（' + M.ts.entries.length + '）' }].concat(M.ts.modules).map(function (m) {
+      return h('button', { class: 'chip', type: 'button', 'aria-pressed': String(ts.mod === m.id), text: m.label, onclick: function () { ts.mod = m.id; redraw('ch-ts'); } });
+    }));
+    const list = h('div', { class: 'ts-list' }, chips);
+    M.ts.modules.forEach(function (m) {
+      if (ts.mod !== 'all' && ts.mod !== m.id) return;
+      const es = M.ts.entries.filter(function (e) { return e.module === m.id; }); if (!es.length) return;
+      list.appendChild(h('div', { class: 'ts-group', text: m.label }));
+      es.forEach(function (e) { list.appendChild(h('button', { class: 'ts-item', type: 'button', id: 'tsi-' + e.id, 'aria-current': String(ts.id === e.id), onclick: function () { openTs(e.id); } }, e.title, h('div', null, sevTag(e.sev)))); });
+    });
+    const printAll = h('div', { class: 'print-only' }, M.ts.entries.map(staticEntry));
+    return chapter(5, [h('div', { class: 'ts' }, list, h('div', { class: 'wiz', id: 'wiz', 'aria-live': 'polite' }, wizBody())), printAll]);
+  }
+  function openTs(id) { ts.id = id; ts.mode = 'first'; ts.i = 0; redraw('ch-ts'); const e = byId(M.ts.entries, id); setHighlight(e); }
+  function wizBody() {
+    const e = byId(M.ts.entries, ts.id);
+    if (!e) return h('div', { class: 'wiz-empty' }, '從左邊選一個最像的症狀，或用上方搜尋貼上錯誤訊息。', h('br'), '精靈會一項一項帶你排除可能原因。');
+    const head = [h('h4', { text: e.title }), h('div', { class: 'meta' }, sevTag(e.sev), h('span', { text: '牽涉：' + (e.touch.map(function (r) { return M.arch.roles[r] || r; }).join('、') || '—') }),
+      h('button', { class: 'btn small', type: 'button', text: '在圖上看', onclick: function () { setHighlight(e); scrollToCh('ch-arch'); } })), P(e.symptom, 'symptom')];
+    const n = e.causes.length;
+    const prog = h('div', { class: 'prog', 'aria-hidden': 'true' }, [h('i', { class: ts.mode === 'first' ? 'cur' : 'done' })].concat(e.causes.map(function (c, k) { return h('i', { class: ts.mode === 'cause' && ts.i === k ? 'cur' : (ts.mode === 'cause' && ts.i > k) || ts.mode === 'end' || (ts.mode === 'fix' && ts.i >= k) ? 'done' : '' }); })));
+    if (ts.mode === 'first') {
+      return [prog, head, h('div', { class: 'sec', text: '先確認（不用修改任何東西）' }), stepList(e.first),
+        h('div', { class: 'acts' }, h('button', { class: 'btn primary', type: 'button', text: n ? '開始逐項排除（共 ' + n + ' 個可能原因）' : '看升級方式', onclick: function () { ts.mode = n ? 'cause' : 'end'; ts.i = 0; redraw('ch-ts', true); } }))];
+    }
+    if (ts.mode === 'cause') {
+      const c = e.causes[ts.i];
+      return [prog, head, h('div', { class: 'sec' }, h('span', { class: 'cause-no', text: '可能原因 ' + (ts.i + 1) + ' / ' + n }), '　出現機率：' + (c.p || '—')),
+        h('h4', { text: c.t, style: 'font-size:17px' }),
+        c.sig ? [h('div', { class: 'sec', text: '會看到的跡象' }), P(c.sig)] : null,
+        c.chk ? [h('div', { class: 'sec', text: '怎麼確認是不是它' }), P(c.chk.t), cmdBlock(c.chk.c)] : null,
+        h('div', { class: 'acts' },
+          h('button', { class: 'btn primary', type: 'button', text: '符合，看處理方式', onclick: function () { ts.mode = 'fix'; redraw('ch-ts', true); } }),
+          h('button', { class: 'btn', type: 'button', text: ts.i + 1 < n ? '不符合，下一個' : '都不符合', onclick: function () { if (ts.i + 1 < n) ts.i++; else ts.mode = 'end'; redraw('ch-ts', true); } }),
+          h('button', { class: 'btn small', type: 'button', text: ts.i > 0 ? '回上一個' : '回「先確認」', onclick: function () { if (ts.i > 0) ts.i--; else ts.mode = 'first'; redraw('ch-ts', true); } }))];
+    }
+    if (ts.mode === 'fix') {
+      const c = e.causes[ts.i];
+      return [prog, head, h('div', { class: 'sec', text: '原因' }), h('h4', { text: c.t, style: 'font-size:17px' }),
+        h('div', { class: 'meta' }, '誰處理：', ownerBadge(c.own || 'dev')),
+        h('div', { class: 'sec', text: '處理方式' }), stepList(c.fix),
+        c.avoid ? h('div', { class: 'callout avoid' }, h('b', { class: 'lbl', text: '不要這樣做' }), rich(c.avoid)) : null,
+        c.verify ? h('div', { class: 'callout ok' }, h('b', { class: 'lbl', text: '怎麼確認好了' }), rich(c.verify)) : null,
+        h('div', { class: 'acts' },
+          c.ref && byId(M.ops, c.ref) ? h('button', { class: 'btn', type: 'button', text: '看緊急操作：' + byId(M.ops, c.ref).title, onclick: function () { openOp(c.ref); } }) : null,
+          h('button', { class: 'btn small', type: 'button', text: '其實不是這個，回去繼續排除', onclick: function () { ts.mode = 'cause'; if (ts.i + 1 < n) ts.i++; else ts.mode = 'end'; redraw('ch-ts', true); } }),
+          h('button', { class: 'btn small', type: 'button', text: '處理完仍未恢復 → 升級', onclick: function () { ts.mode = 'end'; redraw('ch-ts', true); } }))];
+    }
+    const owners = Array.from(new Set(e.causes.map(function (c) { return c.own; }).filter(function (x) { return x && x !== 'self'; })));
+    const ops = byId(M.ops, 'ops-bundle');
+    return [prog, head, h('div', { class: 'callout risk' }, h('b', { class: 'lbl', text: '需要升級' }), rich(e.esc || '上面都不符合：先收集故障資料包，再聯絡開發。')),
+      ops ? [h('div', { class: 'sec', text: '先收集故障資料包' }), stepList(ops.steps.slice(0, 1))] : null,
+      owners.length ? [h('div', { class: 'sec', text: '可能要找的人' }), owners.map(function (o) {
+        const c = (M.contacts || []).filter(function (x) { return x.id === o; })[0];
+        return h('div', { class: 'contact-line' }, ownerBadge(o), c ? [h('span', null, rich(c.role)), h('span', null, rich(c.how))] : null);
+      })] : null,
+      h('div', { class: 'acts' }, h('button', { class: 'btn', type: 'button', text: '從頭再看一次', onclick: function () { ts.mode = 'first'; ts.i = 0; redraw('ch-ts', true); } }))];
+  }
+  function staticEntry(e) {
+    return h('div', { style: 'margin:18px 0;break-inside:avoid' }, h('h3', { text: e.title }), P(e.symptom), h('div', { class: 'sec', text: '先確認' }), stepList(e.first),
+      e.causes.map(function (c, k) { return h('div', null, h('strong', { text: (k + 1) + '. ' + c.t + '（' + (OWN[c.own] || c.own) + '）' }), P(c.sig), stepList(c.fix), c.avoid ? P('不要：' + c.avoid) : null); }),
+      P('升級：' + (e.esc || '')));
+  }
+
+  /* ── 07 緊急操作 ── */
+  function renderOps() {
+    return chapter(6, M.ops.map(function (o) {
+      return h('details', { class: 'op', id: 'ops-' + o.id }, h('summary', null, o.title),
+        h('div', { class: 'body' }, h('div', { class: 'use' }, h('strong', { text: '什麼時候用：' }), rich(o.use)), stepList(o.steps),
+          h('div', { class: 'callout risk' }, h('b', { class: 'lbl', text: '風險' }), rich(o.risk)),
+          h('div', { class: 'callout ok' }, h('b', { class: 'lbl', text: '怎麼確認成功' }), rich(o.verify))));
+    }));
+  }
+  function openOp(id) { scrollToCh('ch-ops'); const d = document.getElementById('ops-' + id); if (d) { d.open = true; setTimeout(function () { d.scrollIntoView({ block: 'start' }); }, 50); } }
+
+  /* ── 08 檢核與聯絡 ── */
+  const checked = store.get('checks', {});
+  function renderHandover() {
+    const total = M.checklist.reduce(function (n, g) { return n + g.items.length; }, 0);
+    const prog = h('p', { class: 'diagram-note', id: 'ckProg' });
+    const groups = M.checklist.map(function (g) {
+      return h('div', null, h('h3', { text: g.group }), g.items.map(function (it) {
+        return h('label', { class: 'rt', style: 'cursor:pointer' }, h('input', { type: 'checkbox', checked: !!checked[it.id], onchange: function () { checked[it.id] = this.checked; store.set('checks', checked); updProg(); } }), h('span', null, rich(it.t)));
+      }));
+    });
+    function updProg() { const n = M.checklist.reduce(function (a, g) { return a + g.items.filter(function (i) { return checked[i.id]; }).length; }, 0); const el = $('#ckProg'); if (el) el.textContent = '已完成 ' + n + ' / ' + total + '（勾選狀態只存在你這台電腦的瀏覽器）'; }
+    setTimeout(updProg, 0);
+    const contacts = table(['角色', '姓名', '聯絡方式', '什麼情形找他'], M.contacts.map(function (c) { return h('tr', null, h('td', null, h('strong', { text: c.role })), h('td', null, rich(c.name)), h('td', null, rich(c.how)), h('td', null, rich(c.when))); }));
+    return chapter(7, [prog, groups, h('h3', { text: '聯絡與升級路徑' }),
+      P('順序：先照「疑難排除」自行處理標示為「自行處理」的項目 → 處理不了就執行「收集故障資料包」→ 依下表找人，把資料包一起交給他。'), contacts]);
+  }
+
+  /* ── 09 程式地圖 ── */
+  function renderCode() {
+    const cm = M.codemap.length ? table(['檔案', '做什麼', '主要項目', '行數'], M.codemap.map(function (c) { return h('tr', null, h('td', { class: 'k', text: c.path }), h('td', null, rich(c.doc || '')), h('td', { class: 'k', style: 'font-size:12px', text: (c.defs || []).join('、') }), h('td', { class: 'k', text: String(c.lines) })); })) : P('沒有掃到 Python 程式。', 'diagram-note');
+    const pk = Object.keys(M.packages || {}).map(function (k) { return k + ' ' + M.packages[k]; });
+    const cl = M.changelog.length ? M.changelog.map(function (v) { return h('div', null, h('strong', { class: 'mono', text: 'v' + v.version }), v.date ? h('span', { class: 'diagram-note', text: '　' + v.date }) : null, h('ul', null, v.items.map(function (i) { return h('li', null, rich(i)); }))); }) : P('專案沒有 CHANGELOG.md。', 'diagram-note');
+    return chapter(8, [h('h3', { text: '程式檔案' }), P('由程式自動掃描，說明取自各檔案開頭的說明文字。修改程式不是接手的必要條件；需要時把這張表與故障資料包一起交給開發。', 'diagram-note'), cm,
+      pk.length ? [h('h3', { text: '關鍵套件' }), P(pk.join('　·　'), 'mono')] : null, h('h3', { text: '變更履歷（CHANGELOG）' }), cl]);
+  }
+
+  /* ── 組裝 ── */
+  const renderers = { 'ch-overview': renderOverview, 'ch-arch': renderArch, 'ch-flow': renderFlow, 'ch-dirs': renderDirs, 'ch-routine': renderRoutine, 'ch-ts': renderTs, 'ch-ops': renderOps, 'ch-handover': renderHandover, 'ch-code': renderCode };
+  function redraw(id, keepScroll) {
+    const old = document.getElementById(id); if (!old) return;
+    const y = window.scrollY; const fresh = renderers[id]();
+    old.replaceWith(fresh); paintDiagram(); observe();
+    if (keepScroll) window.scrollTo(0, y);
+  }
+  function scrollToCh(id) { const el = document.getElementById(id); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  let spyBusy = false;
+  function spy() {
+    spyBusy = false;
+    const chs = $$('.chapter'); let cur = chs.length ? chs[0].id : '';
+    chs.forEach(function (c) { if (c.getBoundingClientRect().top <= 150) cur = c.id; });
+    $$('.toc a').forEach(function (a) { a.classList.toggle('on', a.getAttribute('href') === '#' + cur); });
+  }
+  function observe() { spy(); }
+  window.addEventListener('scroll', function () { if (!spyBusy) { spyBusy = true; requestAnimationFrame(spy); } }, { passive: true });
+
+  /* ── 搜尋 ── */
+  function buildIndex() {
+    const idx = [];
+    M.arch.nodes.forEach(function (n) { idx.push({ type: 'node', id: n.id, label: '元件', title: n.label, text: n.label + ' ' + (n.sub || '') + ' ' + n.desc }); });
+    M.ts.entries.forEach(function (e) { idx.push({ type: 'ts', id: e.id, label: '疑難排除', title: e.title, text: e.title + ' ' + e.symptom + ' ' + (e.kw || []).join(' ') + ' ' + e.causes.map(function (c) { return c.t + ' ' + (c.sig || ''); }).join(' ') }); });
+    M.config.forEach(function (c) { idx.push({ type: 'config', id: c.key, label: '設定', title: c.key, text: c.key + ' ' + c.desc }); });
+    M.endpoints.forEach(function (e, i) { idx.push({ type: 'ep', id: String(i), label: '端點', title: e.method + ' ' + e.path, text: e.method + ' ' + e.path + ' ' + (e.desc || '') }); });
+    M.ops.forEach(function (o) { idx.push({ type: 'op', id: o.id, label: '緊急操作', title: o.title, text: o.title + ' ' + o.use }); });
+    M.routine.forEach(function (r) { idx.push({ type: 'routine', id: r.id, label: '巡檢', title: r.title, text: r.title + ' ' + r.expect }); });
+    M.flows.forEach(function (f) { idx.push({ type: 'flow', id: f.id, label: '流程', title: f.title, text: f.title + ' ' + f.summary + ' ' + f.steps.map(function (x) { return x.t; }).join(' ') }); });
+    return idx;
+  }
+  const INDEX = buildIndex();
+  function search(q) {
+    const words = q.toLowerCase().split(/\s+/).filter(Boolean); if (!words.length) return [];
+    return INDEX.map(function (it) {
+      const t = it.text.toLowerCase(), ti = it.title.toLowerCase(); let score = 0;
+      for (const w of words) { if (t.indexOf(w) < 0) return null; score += ti.indexOf(w) >= 0 ? 3 : 1; }
+      return { it: it, score: score };
+    }).filter(Boolean).sort(function (a, b) { return b.score - a.score; }).slice(0, 12).map(function (x) { return x.it; });
+  }
+  function go(it) {
+    $('#results').hidden = true;
+    if (it.type === 'node') { scrollToCh('ch-arch'); openNode(it.id); }
+    else if (it.type === 'ts') { openTs(it.id); scrollToCh('ch-ts'); }
+    else if (it.type === 'op') openOp(it.id);
+    else if (it.type === 'flow') { flowSel = it.id; redraw('ch-flow'); scrollToCh('ch-flow'); }
+    else { const el = document.getElementById(it.type === 'config' ? 'cfg-' + it.id : it.type === 'ep' ? 'ep-' + it.id : 'routine-' + it.id); if (el) { el.scrollIntoView({ block: 'center' }); el.classList.add('flash'); setTimeout(function () { el.classList.remove('flash'); }, 1800); } }
+  }
+  function showResults() {
+    const box = $('#results'), q = $('#q').value.trim(); box.textContent = '';
+    if (!q) { box.hidden = true; return; }
+    const res = search(q);
+    if (!res.length) box.appendChild(h('div', { class: 'res-empty', text: '沒有符合「' + q + '」的內容。試試錯誤訊息裡的關鍵字，例如 403、502、lastSuccess。' }));
+    res.forEach(function (it) { box.appendChild(h('button', { class: 'res', type: 'button', onclick: function () { go(it); } }, h('span', { class: 'res-type', text: it.label }), h('span', { class: 'res-title', text: it.title }))); });
+    box.hidden = false;
+  }
+
+  /* ── 頁首 ── */
+  function setupMast() {
+    $('#mName').textContent = M.meta.displayName;
+    $('#mVer').textContent = M.meta.version ? 'v' + M.meta.version : '版本待補';
+    document.title = M.meta.displayName + ' 接手手冊';
+    const v = $('#vars');
+    v.appendChild(h('label', null, '主機名稱', h('input', { type: 'text', value: vars.host, placeholder: '例如 appserver01', 'aria-label': '主機名稱（會代入所有指令）', oninput: function () { vars.host = this.value.trim(); store.set('host', vars.host); refreshVars(); } })));
+    if (M.meta.services.length > 1) v.appendChild(h('label', null, '背景服務', h('select', { 'aria-label': '指令中的背景服務', onchange: function () { vars.service = this.value; store.set('service', vars.service); refreshVars(); } }, M.meta.services.map(function (x) { return h('option', { value: x, text: x, selected: x === vars.service }); }))));
+    if (M.meta.sample) { const st = $('#sampleStrip'); st.hidden = false; st.textContent = M.meta.sampleNote || '這是範例手冊，用來展示格式與互動。'; }
+    const theme = store.get('theme', matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    applyTheme(theme);
+    $('#btnTheme').addEventListener('click', function () { applyTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'); });
+    $('#btnPrint').addEventListener('click', function () { document.querySelectorAll('details.op').forEach(function (d) { d.open = true; }); window.print(); });
+    const q = $('#q');
+    q.addEventListener('input', showResults);
+    q.addEventListener('focus', showResults);
+    q.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') { $('#results').hidden = true; q.blur(); } if (ev.key === 'Enter') { const r = search(q.value.trim())[0]; if (r) go(r); } });
+    document.addEventListener('click', function (ev) { if (!ev.target.closest('.search')) $('#results').hidden = true; });
+    document.addEventListener('keydown', function (ev) {
+      if (ev.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { ev.preventDefault(); q.focus(); q.select(); }
+      if (ev.key === 'Escape') closeDrawer();
+    });
+  }
+  function applyTheme(t) { document.documentElement.setAttribute('data-theme', t); $('#btnTheme').textContent = t === 'dark' ? '淺色' : '深色'; store.set('theme', t); }
+
+  function boot() {
+    setupMast();
+    const toc = $('#toc');
+    toc.appendChild(h('ol', null, CHAPTERS.map(function (c, i) { return h('li', null, h('a', { href: '#' + c[0] }, h('span', { class: 'n', text: pad(i + 1) }), c[1])); })));
+    toc.appendChild(h('div', { class: 'toc-foot' }, '對應版本 ', h('span', { class: 'mono', text: M.meta.version ? 'v' + M.meta.version : '—' }), h('br'), '產生於 ', h('span', { class: 'mono', text: (M.meta.builtAt || '').slice(0, 10) }),
+      M.pending.length ? [h('br'), h('mark', { class: 'todo', text: '待補 ' + M.pending.length + ' 處' })] : null));
+    const main = $('#main');
+    CHAPTERS.forEach(function (c) { main.appendChild(renderers[c[0]]()); });
+    main.appendChild(h('div', { class: 'foot' }, '這份手冊由專案的宣告檔與程式掃描自動帶出事實（每項都可回頭驗證），再加上人補充的業務資訊。手冊與線上版本不一致時，請開發重新產生。事實擷取時間：' + (M.meta.factsAt || '—')));
+    paintDiagram(); observe();
+  }
+  boot();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,172 @@
+{
+  "module": "services",
+  "label": "背景服務（WinSW）",
+  "entries": [
+    {
+      "id": "svc-not-running",
+      "title": "背景服務停了，或一直在重新啟動",
+      "symptom": "`Get-Service` 顯示 Stopped，或狀態反覆在 Running／Starting 之間跳；資料沒有更新。",
+      "kw": ["服務", "WinSW", "Stopped", "重啟", "一直重啟", "啟動失敗", "service", "背景"],
+      "sev": "high",
+      "touch": ["service", "shared"],
+      "first": [
+        { "t": "看服務現在的狀態與啟動方式。", "c": "Get-Service '{{service}}' | Format-List Name, Status, StartType" },
+        { "t": "看背景服務 log 的最後 80 行：最後一次啟動前後有沒有錯誤。", "c": "Get-Content '{{logdir}}\\{{svclog}}' -Tail 80" }
+      ],
+      "causes": [
+        {
+          "id": "manually-stopped",
+          "t": "有人手動停止了服務（或部署中途停了沒再啟動）",
+          "p": "高",
+          "sig": "狀態是 Stopped，log 最後一行是正常的「停止」紀錄，沒有錯誤。",
+          "chk": { "t": "問一下最近有沒有人在維護或部署；看 log 最後時間。" },
+          "fix": [
+            { "t": "確認沒有人正在維護後，啟動服務。", "c": "Start-Service '{{service}}'" }
+          ],
+          "own": "self",
+          "verify": "狀態為 Running，log 出現新的啟動紀錄，狀態檔的時間會更新。",
+          "ref": "ops-restart-service"
+        },
+        {
+          "id": "startup-fail",
+          "t": "程式啟動時就失敗（設定缺項或不符正式環境的防呆）",
+          "p": "高",
+          "sig": "狀態反覆啟動又結束；log 每次都在同一個地方出現設定錯誤後結束。",
+          "chk": { "t": "看 log 最後一次啟動的錯誤；列出設定檔有哪些項目（不顯示值）對照缺項。", "c": "Get-Content '{{configfile}}' | Where-Object { $_ -match '^\\s*[A-Z][A-Z0-9_]*=' } | ForEach-Object { ($_ -split '=')[0] }" },
+          "fix": [
+            { "t": "與網站共用同一份設定檔（shared\\config\\.env）。補上缺項後重啟服務。設定檔含密碼，不要截圖或貼到聊天。" }
+          ],
+          "own": "self",
+          "avoid": "不要把 AUTH_MODE 改成 mock 來讓它啟動。",
+          "ref": "ops-restart-service"
+        },
+        {
+          "id": "exit-on-error",
+          "t": "連不到資料庫、設備或外部系統，程式直接結束（被 WinSW 不斷重新拉起）",
+          "p": "中",
+          "sig": "log 最後是連線錯誤，隨後程式結束；每隔一小段時間就重複一次。",
+          "chk": { "t": "到 log 找連線錯誤，確認下游目前是否可連。" },
+          "fix": [
+            { "t": "標準做法是「記錄錯誤、稍等再重試、不要結束程式」。若程式真的直接結束，是程式缺陷，請開發修正；先處理下游連線（找資料庫或該系統窗口），下游恢復後服務就會穩定。" }
+          ],
+          "own": "dev"
+        },
+        {
+          "id": "after-release-svc",
+          "t": "剛升級後才壞：缺套件或新版本有問題",
+          "p": "中",
+          "sig": "壞掉的時間點剛好在升級之後；log 有 ModuleNotFoundError／ImportError。",
+          "chk": { "t": "到 log 搜尋載入錯誤。", "c": "Select-String -Path '{{logdir}}\\*.log' -Pattern 'ModuleNotFoundError|ImportError' | Select-Object -Last 5" },
+          "fix": [
+            { "t": "回滾到上一版，再把故障資料包交給開發。不要在伺服器上手動 pip install。" }
+          ],
+          "own": "self",
+          "ref": "ops-rollback"
+        }
+      ],
+      "esc": "服務仍無法穩定執行：收集故障資料包，聯絡開發。"
+    },
+    {
+      "id": "svc-stale",
+      "title": "服務看起來在跑，但「最後成功時間」過期、資料沒有更新",
+      "symptom": "服務狀態是 Running，但狀態檔的最後成功時間很久以前；或監測系統告警「很久沒有成功」；下游看不到新資料。",
+      "kw": ["lastSuccess", "最後成功", "沒更新", "過期", "卡住", "狀態檔", "worker-status", "資料沒進來", "心跳"],
+      "sev": "high",
+      "touch": ["service", "shared", "external"],
+      "first": [
+        { "t": "讀狀態檔，看最後成功時間與現在差多少。", "c": "Get-Content '{{datadir}}\\{{statusfile}}'; Get-Date -Format o" },
+        { "t": "搜尋 log 最近的錯誤。", "c": "Select-String -Path '{{logdir}}\\{{svclog}}' -Pattern 'ERROR|Traceback|failed' -Context 0,8 | Select-Object -Last 3" }
+      ],
+      "causes": [
+        {
+          "id": "run-failing",
+          "t": "每一輪工作都在失敗（log 反覆出現同一個錯誤）",
+          "p": "高",
+          "sig": "log 每個週期都有 ERROR／Traceback；服務沒結束，只是一直失敗。",
+          "chk": { "t": "看上面搜尋到的錯誤種類。" },
+          "fix": [
+            { "t": "依錯誤種類處理：連線或逾時 → 確認下游系統；permission denied → 找 DBA；其他 Traceback → 交給開發。服務本身通常不需要重啟，下游恢復後下一輪會自己成功。" }
+          ],
+          "own": "dev",
+          "verify": "下一個週期結束後，狀態檔的最後成功時間更新。"
+        },
+        {
+          "id": "hung",
+          "t": "程式卡住（log 很久沒有新紀錄，也沒有錯誤）",
+          "p": "中",
+          "sig": "log 的最後一行時間距離現在遠超過一個週期；沒有錯誤；服務狀態是 Running。",
+          "chk": { "t": "比對 log 最後一行的時間與現在。", "c": "Get-Item '{{logdir}}\\{{svclog}}' | Select-Object LastWriteTime; Get-Date" },
+          "fix": [
+            { "t": "先收集故障資料包保留現場，再重啟服務。重啟前請看一下重複執行的防護說明：{{dedup}}" }
+          ],
+          "own": "self",
+          "avoid": "不要重啟了事就算：卡住的原因要交給開發，不然會再發生。",
+          "verify": "重啟後 log 有新的啟動紀錄，下一個週期狀態檔時間更新。",
+          "ref": "ops-restart-service"
+        },
+        {
+          "id": "status-write-fail",
+          "t": "工作其實成功了，但狀態檔寫不進去（磁碟滿或權限問題）",
+          "p": "低",
+          "sig": "log 顯示工作成功，卻有寫檔錯誤；或 data 資料夾所在的磁碟空間為零。",
+          "chk": { "t": "看磁碟剩餘空間與狀態檔的修改時間。", "c": "Get-PSDrive -PSProvider FileSystem | Select-Object Name, Free; Get-Item '{{datadir}}\\{{statusfile}}' | Select-Object LastWriteTime" },
+          "fix": [
+            { "t": "磁碟滿：通知伺服器管理者與負責人，不要直接刪除 shared 底下的檔案。權限問題：交給伺服器管理者與開發。" }
+          ],
+          "own": "infra"
+        },
+        {
+          "id": "clock-skew",
+          "t": "主機時間不準或時區錯誤，導致時間比對失真",
+          "p": "低",
+          "sig": "狀態檔的時間看起來是未來，或與現在差整數個小時。",
+          "chk": { "t": "對照主機現在時間與狀態檔裡的時間。", "c": "Get-Date -Format o; (Get-TimeZone).Id" },
+          "fix": [
+            { "t": "通知伺服器管理者校正時間與時區。不要手動改狀態檔的時間來讓它「看起來正常」。" }
+          ],
+          "own": "infra"
+        }
+      ],
+      "esc": "收集故障資料包，附上狀態檔內容與 log 錯誤，聯絡開發。"
+    },
+    {
+      "id": "svc-gap",
+      "title": "停機或當機一段時間後，資料出現缺口",
+      "symptom": "服務停過（維護、當機、主機重開），恢復後發現那段時間的資料沒有產生或沒有同步。",
+      "kw": ["補跑", "缺口", "漏資料", "catch up", "重複", "停機", "重複匯入", "dedup"],
+      "sev": "mid",
+      "touch": ["service", "db", "external"],
+      "first": [
+        { "t": "先確認停機的起訖時間（服務停止到恢復的時間）。" },
+        { "t": "對照系統宣告的補跑機制：{{catchup}}" },
+        { "t": "對照系統宣告的重複執行防護：{{dedup}}" }
+      ],
+      "causes": [
+        {
+          "id": "catchup-in-progress",
+          "t": "補跑機制正在處理，只是還沒追上來",
+          "p": "高",
+          "sig": "服務剛恢復不久；log 顯示正在補處理過去的區間。",
+          "chk": { "t": "看 log 最後幾十行是否有補處理的紀錄，狀態檔時間是否持續往前推。", "c": "Get-Content '{{logdir}}\\{{svclog}}' -Tail 60" },
+          "fix": [
+            { "t": "等它追上，不要手動介入。追上後缺口應該消失。" }
+          ],
+          "own": "self"
+        },
+        {
+          "id": "beyond-catchup",
+          "t": "停機時間超過補跑機制能涵蓋的範圍",
+          "p": "中",
+          "sig": "服務已經正常，但某一段時間的資料永遠補不回來。",
+          "chk": { "t": "對照停機時長與上面的補跑說明。" },
+          "fix": [
+            { "t": "這需要開發與資料負責人評估怎麼補資料。把停機起訖時間與缺口範圍交給他們。" }
+          ],
+          "own": "dev",
+          "avoid": "不要手動重複執行匯入或多次重啟來「逼它補」——沒有搞清楚重複執行的防護前，可能造成重複資料。"
+        }
+      ],
+      "esc": "把停機起訖時間、缺口範圍與資料影響交給開發與資料負責人。"
+    }
+  ]
+}

@@ -1,0 +1,943 @@
+<!doctype html>
+<html lang="zh-Hant" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>範例系統 接手手冊</title>
+<style>
+/* 色票與字體沿用 anti-ai-slop-ui 的 Platform Hub Style Seed：礦物紙面／玄武岩、群青鈷藍、朱砂紅；圓角只用 4/7/10/13 階梯。
+   字體不從網路載入（內網伺服器多半不能連外）：有安裝 Plus Jakarta Sans／Noto Sans TC／IBM Plex Mono 就用，沒有則落到 Windows 內建字體。 */
+:root {
+  --bg-canvas: #f1f2ed; --bg-surface: #ffffff; --bg-surface-subtle: #e8eae3; --bg-surface-muted: #dfe2d9; --bg-header: #12161b; --bg-ribbon: #191f26;
+  --text-primary: #14171a; --text-secondary: #394048; --text-muted: #616973; --text-faint: #8c949e;
+  --rule-color: #d5d8ce; --rule-strong: #14171a; --border-strong: #aab0a3;
+  --brand: #164e78; --brand-hover: #0f3959; --brand-soft: #eaf1f7; --brand-border: #b5cde0; --cinnabar: #d14828;
+  --ok-dot: #159957;
+  --warn-fg: #944600; --warn-bg: #fff6e5; --warn-border: #f2cf8d; --warn-dot: #d97706;
+  --bad-fg: #b42318; --bad-bg: #fef1f1; --bad-border: #f5bcbc; --bad-dot: #dc2626;
+  --glaze-teal-fg: #0b5e58; --glaze-teal-bg: #e6f4f1; --glaze-teal-bd: #add9d1; --glaze-teal-sig: #d14828;
+  --glaze-blue-fg: #144973; --glaze-blue-bg: #e8f1f8; --glaze-blue-bd: #b3cee5; --glaze-blue-sig: #d96b27;
+  --glaze-cyan-fg: #0a5875; --glaze-cyan-bg: #e6f4f9; --glaze-cyan-bd: #add7e8; --glaze-cyan-sig: #0b8a73;
+  --glaze-emerald-fg: #135c3d; --glaze-emerald-bg: #e7f4ed; --glaze-emerald-bd: #afd9c2; --glaze-emerald-sig: #d4820a;
+  --glaze-amber-fg: #874308; --glaze-amber-bg: #fbf1e3; --glaze-amber-bd: #e8cba3; --glaze-amber-sig: #c83e2b;
+  --glaze-slate-fg: #2c3540; --glaze-slate-bg: #eaedf0; --glaze-slate-bd: #c3cbd4; --glaze-slate-sig: #164e78;
+  --glaze-rose-fg: #94223c; --glaze-rose-bg: #fae9ed; --glaze-rose-bd: #e8b7c3; --glaze-rose-sig: #144973;
+  --shadow-drawer: 0 24px 48px -12px rgba(15, 19, 24, 0.32);
+  --font-sans: 'Plus Jakarta Sans', 'Noto Sans TC', 'Microsoft JhengHei UI', 'Microsoft JhengHei', 'PingFang TC', sans-serif;
+  --font-mono: 'IBM Plex Mono', 'Cascadia Mono', Consolas, 'Courier New', monospace;
+  --radius-xs: 4px; --radius-sm: 7px; --radius-md: 10px; --radius-lg: 13px;
+}
+html[data-theme="dark"] {
+  --bg-canvas: #0b0d10; --bg-surface: #13171d; --bg-surface-subtle: #1a2029; --bg-surface-muted: #232a36; --bg-header: #080a0d; --bg-ribbon: #0f1318;
+  --text-primary: #eef1f5; --text-secondary: #bcc4cf; --text-muted: #848f9e; --text-faint: #596370;
+  --rule-color: #222934; --rule-strong: #eef1f5; --border-strong: #374252;
+  --brand: #2b7ab8; --brand-hover: #3a8ecf; --brand-soft: rgba(43, 122, 184, 0.18); --brand-border: rgba(58, 142, 207, 0.38); --cinnabar: #eb5e3c;
+  --warn-fg: #fbbf24; --warn-bg: rgba(217, 119, 6, 0.16); --warn-border: rgba(251, 191, 36, 0.32);
+  --bad-fg: #f87171; --bad-bg: rgba(220, 38, 38, 0.16); --bad-border: rgba(248, 113, 113, 0.32);
+  --glaze-teal-fg: #38cbbd; --glaze-teal-bg: rgba(15, 118, 110, 0.2); --glaze-teal-bd: rgba(56, 203, 189, 0.3); --glaze-teal-sig: #f26849;
+  --glaze-blue-fg: #66b0ea; --glaze-blue-bg: rgba(22, 78, 120, 0.25); --glaze-blue-bd: rgba(102, 176, 234, 0.32); --glaze-blue-sig: #f59e0b;
+  --glaze-cyan-fg: #4ec5f1; --glaze-cyan-bg: rgba(10, 88, 117, 0.24); --glaze-cyan-bd: rgba(78, 197, 241, 0.3); --glaze-cyan-sig: #34d399;
+  --glaze-emerald-fg: #44cf92; --glaze-emerald-bg: rgba(19, 92, 61, 0.24); --glaze-emerald-bd: rgba(68, 207, 146, 0.3); --glaze-emerald-sig: #fbbf24;
+  --glaze-amber-fg: #f7b955; --glaze-amber-bg: rgba(135, 67, 8, 0.24); --glaze-amber-bd: rgba(247, 185, 85, 0.3); --glaze-amber-sig: #f87171;
+  --glaze-slate-fg: #cbd5e1; --glaze-slate-bg: rgba(51, 65, 85, 0.28); --glaze-slate-bd: rgba(148, 163, 184, 0.28); --glaze-slate-sig: #4ec5f1;
+  --glaze-rose-fg: #f47292; --glaze-rose-bg: rgba(148, 34, 60, 0.24); --glaze-rose-bd: rgba(244, 114, 146, 0.3); --glaze-rose-sig: #fbbf24;
+  --shadow-drawer: 0 24px 48px -12px rgba(0, 0, 0, 0.6);
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg-canvas); color: var(--text-primary); font-family: var(--font-sans); font-size: 15px; line-height: 1.7; font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
+h1, h2, h3, h4 { margin: 0; line-height: 1.3; font-weight: 700; letter-spacing: 0; }
+p { margin: 0 0 0.8em; }
+a { color: var(--brand); }
+code, pre, .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+code { font-size: 0.88em; background: var(--bg-surface-subtle); border-radius: var(--radius-xs); padding: 0.1em 0.38em; word-break: break-word; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+mark.todo { background: var(--bad-bg); color: var(--bad-fg); border: 1px solid var(--bad-border); border-radius: var(--radius-xs); padding: 0 0.35em; font-weight: 600; font-size: 0.92em; }
+.var { font-family: var(--font-mono); border-bottom: 1px dashed var(--border-strong); }
+.var.set { border-bottom-style: solid; border-bottom-color: var(--brand); color: var(--brand); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ── 頁首 ───────────────────────────────── */
+.mast { background: var(--bg-header); color: #eef1f5; position: sticky; top: 0; z-index: 30; }
+.mast-top { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; padding: 9px 24px; border-bottom: 1px solid #222934; font-size: 13px; }
+.mast-brand { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.04em; color: #8c949e; }
+.mast-name { font-weight: 700; font-size: 15px; }
+.mast-ver { font-family: var(--font-mono); font-size: 12px; border: 1px solid #374252; border-radius: var(--radius-xs); padding: 1px 7px; color: #bcc4cf; }
+.mast-spacer { flex: 1; }
+.mast-tools { display: flex; align-items: center; gap: 10px; padding: 8px 24px 10px; flex-wrap: wrap; position: relative; }
+.btn-ghost { white-space: nowrap; background: transparent; border: 1px solid #374252; color: #bcc4cf; border-radius: var(--radius-sm); padding: 3px 11px; font-size: 12.5px; }
+.btn-ghost:hover { border-color: #8c949e; color: #fff; }
+.search { position: relative; flex: 1 1 320px; max-width: 520px; }
+.search input { width: 100%; background: #191f26; border: 1px solid #374252; border-radius: var(--radius-sm); color: #eef1f5; padding: 7px 40px 7px 12px; font: inherit; font-size: 14px; }
+.search input::placeholder { color: #8c949e; }
+.search kbd { position: absolute; right: 9px; top: 50%; transform: translateY(-50%); font-family: var(--font-mono); font-size: 11px; color: #8c949e; border: 1px solid #374252; border-radius: var(--radius-xs); padding: 0 5px; }
+.results { position: absolute; left: 0; right: 0; top: calc(100% + 4px); background: var(--bg-surface); color: var(--text-primary); border: 1px solid var(--border-strong); border-radius: var(--radius-md); box-shadow: var(--shadow-drawer); max-height: 60vh; overflow: auto; z-index: 40; }
+.results[hidden] { display: none; }
+.res { display: grid; grid-template-columns: 64px 1fr; gap: 10px; width: 100%; text-align: left; background: transparent; border: 0; border-bottom: 1px solid var(--rule-color); padding: 9px 12px; }
+.res:last-child { border-bottom: 0; }
+.res:hover, .res:focus-visible { background: var(--brand-soft); }
+.res-type { font-size: 11.5px; color: var(--text-muted); font-family: var(--font-mono); padding-top: 2px; }
+.res-title { font-weight: 600; font-size: 14px; }
+.res-sub { font-size: 12.5px; color: var(--text-muted); display: block; line-height: 1.5; }
+.res-empty { padding: 14px; color: var(--text-muted); font-size: 14px; }
+.vars { display: flex; align-items: center; gap: 12px; font-size: 12.5px; color: #bcc4cf; flex-wrap: wrap; }
+.vars label { display: flex; align-items: center; gap: 6px; }
+.vars input, .vars select { background: #191f26; border: 1px solid #374252; border-radius: var(--radius-sm); color: #eef1f5; padding: 4px 8px; font-family: var(--font-mono); font-size: 12.5px; max-width: 220px; }
+.sample-strip { background: var(--warn-bg); color: var(--warn-fg); border-bottom: 1px solid var(--warn-border); padding: 7px 24px; font-size: 13px; }
+
+/* ── 版面 ───────────────────────────────── */
+.shell { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 44px; max-width: 1340px; margin: 0 auto; padding: 0 28px 80px; }
+.toc { position: sticky; top: 112px; align-self: start; padding: 28px 0 16px; max-height: calc(100vh - 112px); overflow: auto; }
+.toc ol { list-style: none; margin: 0; padding: 0; border-left: 2px solid var(--rule-color); }
+.toc a { display: grid; grid-template-columns: 30px 1fr; gap: 4px; align-items: baseline; padding: 7px 10px; margin-left: -2px; border-left: 2px solid transparent; color: var(--text-secondary); text-decoration: none; font-size: 14px; line-height: 1.4; }
+.toc a:hover { color: var(--text-primary); }
+.toc a .n { font-family: var(--font-mono); font-size: 12px; color: var(--text-faint); }
+.toc a.on { border-left-color: var(--rule-strong); color: var(--text-primary); font-weight: 700; }
+.toc a.on .n { color: var(--cinnabar); }
+.toc-foot { margin-top: 22px; font-size: 12px; color: var(--text-muted); line-height: 1.6; }
+.toc-foot .mono { color: var(--text-secondary); }
+main { min-width: 0; padding-top: 12px; }
+.chapter { border-top: 2px solid var(--rule-strong); margin-top: 52px; padding-top: 22px; scroll-margin-top: 110px; }
+.chapter:first-of-type { margin-top: 20px; }
+.chapter > header { display: grid; grid-template-columns: 68px 1fr; gap: 6px 16px; align-items: baseline; margin-bottom: 22px; }
+.chapter .num { font-family: var(--font-mono); font-size: 38px; line-height: 1; color: var(--text-faint); font-weight: 500; }
+.chapter h2 { font-size: 26px; }
+.chapter .lead { grid-column: 2; color: var(--text-secondary); margin: 0; max-width: 62ch; }
+.chapter h3 { font-size: 17px; margin: 30px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--rule-color); }
+.chapter h3:first-of-type { margin-top: 6px; }
+
+/* 待補：例外才大聲 */
+.pending { border: 1px solid var(--bad-border); border-left: 4px solid var(--bad-dot); background: var(--bad-bg); color: var(--bad-fg); border-radius: var(--radius-md); padding: 12px 16px; margin: 6px 0 4px; font-size: 14px; }
+.pending strong { font-size: 15px; }
+.pending details { margin-top: 6px; color: var(--text-secondary); }
+.pending summary { cursor: pointer; color: var(--bad-fg); }
+.pending ul { margin: 6px 0 0; padding-left: 20px; columns: 2; font-size: 13px; }
+
+/* 表格與清單：用細線與留白，不用卡片 */
+.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
+.tbl th { text-align: left; font-size: 12px; font-weight: 600; color: var(--text-muted); letter-spacing: 0.03em; padding: 6px 12px 6px 0; border-bottom: 2px solid var(--rule-strong); white-space: nowrap; }
+.tbl td { padding: 9px 12px 9px 0; border-bottom: 1px solid var(--rule-color); vertical-align: top; }
+.tbl td.k { font-family: var(--font-mono); font-size: 13px; white-space: nowrap; }
+.tbl tr.flash td { background: var(--brand-soft); transition: background 0.3s; }
+.tbl-wrap { overflow-x: auto; }
+.dl { display: grid; grid-template-columns: 112px 1fr; gap: 0; margin: 0; font-size: 14.5px; }
+.dl dt { color: var(--text-muted); font-size: 13px; padding: 9px 0; border-bottom: 1px solid var(--rule-color); }
+.dl dd { margin: 0; padding: 9px 0; border-bottom: 1px solid var(--rule-color); }
+.spread { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 40px; }
+.purpose { font-size: 19px; line-height: 1.65; margin: 0 0 18px; max-width: 46ch; }
+.step-q { display: grid; grid-template-columns: 30px 1fr; gap: 4px 10px; padding: 12px 0; border-bottom: 1px solid var(--rule-color); }
+.step-q:first-child { padding-top: 0; }
+.step-q .i { font-family: var(--font-mono); color: var(--cinnabar); font-weight: 600; }
+.step-q .why { color: var(--text-muted); font-size: 13.5px; margin: 2px 0 8px; }
+.cmdwrap { position: relative; }
+pre.cmd { margin: 6px 0; padding: 9px 62px 9px 12px; background: var(--bg-surface-subtle); border-left: 3px solid var(--border-strong); border-radius: 0 var(--radius-xs) var(--radius-xs) 0; overflow-x: auto; font-size: 12.5px; line-height: 1.55; white-space: pre-wrap; word-break: break-all; }
+pre.cmd code { background: transparent; padding: 0; font-size: inherit; }
+.copy { position: absolute; top: 9px; right: 6px; background: var(--bg-surface); border: 1px solid var(--border-strong); border-radius: var(--radius-xs); font-size: 11.5px; padding: 1px 8px; color: var(--text-secondary); }
+.copy:hover { border-color: var(--text-primary); color: var(--text-primary); }
+.copy.done { background: var(--glaze-emerald-bg); color: var(--glaze-emerald-fg); border-color: var(--glaze-emerald-bd); }
+.callout { border-left: 3px solid var(--border-strong); background: var(--bg-surface-subtle); padding: 8px 14px; margin: 10px 0; font-size: 14px; border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
+.callout.avoid { border-left-color: var(--bad-dot); background: var(--bad-bg); color: var(--bad-fg); }
+.callout.ok { border-left-color: var(--ok-dot); background: var(--glaze-emerald-bg); color: var(--glaze-emerald-fg); }
+.callout.risk { border-left-color: var(--warn-dot); background: var(--warn-bg); color: var(--warn-fg); }
+.callout b.lbl { display: block; font-size: 12px; letter-spacing: 0.04em; margin-bottom: 1px; }
+.tag { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; line-height: 1.6; padding: 0 8px; border-radius: var(--radius-xs); border: 1px solid var(--rule-color); color: var(--text-secondary); background: var(--bg-surface); white-space: nowrap; }
+.tag::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--text-faint); }
+.tag.high { color: var(--bad-fg); border-color: var(--bad-border); background: var(--bad-bg); }
+.tag.high::before { background: var(--bad-dot); }
+.tag.mid { color: var(--warn-fg); border-color: var(--warn-border); background: var(--warn-bg); }
+.tag.mid::before { background: var(--warn-dot); }
+.own { display: inline-block; font-size: 12px; line-height: 1.6; padding: 0 8px; border-radius: var(--radius-xs); border: 1px solid var(--glaze-slate-bd); background: var(--glaze-slate-bg); color: var(--glaze-slate-fg); white-space: nowrap; }
+.own-self { background: var(--glaze-emerald-bg); color: var(--glaze-emerald-fg); border-color: var(--glaze-emerald-bd); }
+.own-dev { background: var(--glaze-blue-bg); color: var(--glaze-blue-fg); border-color: var(--glaze-blue-bd); }
+.own-dba { background: var(--glaze-amber-bg); color: var(--glaze-amber-fg); border-color: var(--glaze-amber-bd); }
+.own-ad { background: var(--glaze-cyan-bg); color: var(--glaze-cyan-fg); border-color: var(--glaze-cyan-bd); }
+.own-infra { background: var(--glaze-rose-bg); color: var(--glaze-rose-fg); border-color: var(--glaze-rose-bd); }
+.btn { background: var(--bg-surface); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); padding: 6px 14px; font-size: 14px; }
+.btn:hover { border-color: var(--text-primary); }
+.btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 600; }
+.btn.primary:hover { background: var(--brand-hover); }
+.btn.small { padding: 2px 10px; font-size: 12.5px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; background: var(--bg-surface); border: 1px solid var(--border-strong); border-radius: var(--radius-xs); padding: 0 8px; line-height: 1.7; }
+button.chip:hover { border-color: var(--text-primary); }
+
+/* ── 架構圖 ───────────────────────────────── */
+.diagram-bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin-bottom: 10px; font-size: 14px; }
+.diagram-bar select { background: var(--bg-surface); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); padding: 4px 8px; font: inherit; font-size: 13.5px; max-width: 360px; color: var(--text-primary); }
+.diagram-scroll { overflow-x: auto; border-top: 1px solid var(--rule-color); border-bottom: 1px solid var(--rule-color); background: var(--bg-surface); }
+svg.arch { display: block; width: 100%; height: auto; font-family: var(--font-sans); }
+.arch .layer-label { font-size: 11px; fill: var(--text-muted); font-family: var(--font-mono); letter-spacing: 0.04em; }
+.arch .layer-rule { stroke: var(--rule-color); stroke-dasharray: 2 4; }
+.arch .edge { fill: none; stroke: var(--border-strong); stroke-width: 1.6; }
+.arch .edge.dash { stroke-dasharray: 5 4; }
+.arch .edge-label { font-size: 11.5px; fill: var(--text-secondary); paint-order: stroke; stroke: var(--bg-surface); stroke-width: 4px; stroke-linejoin: round; }
+.arch marker path { fill: var(--border-strong); }
+.arch .node { cursor: pointer; }
+.arch .node rect.card { fill: var(--bg-surface); stroke: var(--border-strong); stroke-width: 1.4; }
+.arch .node:hover rect.card { stroke: var(--text-primary); }
+.arch .node.sel rect.card { stroke: var(--text-primary); stroke-width: 2.6; }
+.arch .node.pend rect.card { stroke-dasharray: 5 3; stroke: var(--bad-dot); }
+.arch .node.hl rect.card { stroke: var(--cinnabar); stroke-width: 2.6; }
+.arch .node.dim, .arch .edge.dim, .arch .edge-label.dim { opacity: 0.32; }
+.arch .node .plate { fill: var(--g-bg); stroke: var(--g-bd); stroke-width: 1; }
+.arch .node .nm { font-size: 13px; font-weight: 700; fill: var(--text-primary); }
+.arch .node .sb { font-size: 10.5px; fill: var(--text-muted); font-family: var(--font-mono); }
+.arch .node .pt { font-size: 10.5px; fill: var(--bad-fg); font-weight: 700; }
+.emblem { color: var(--g-fg); --emblem-signal: var(--g-sig); }
+.svg-signal { fill: var(--emblem-signal, var(--cinnabar)); }
+.role-user { --g-fg: var(--glaze-slate-fg); --g-bg: var(--glaze-slate-bg); --g-bd: var(--glaze-slate-bd); --g-sig: var(--glaze-slate-sig); }
+.role-iis { --g-fg: var(--glaze-amber-fg); --g-bg: var(--glaze-amber-bg); --g-bd: var(--glaze-amber-bd); --g-sig: var(--glaze-amber-sig); }
+.role-web { --g-fg: var(--glaze-blue-fg); --g-bg: var(--glaze-blue-bg); --g-bd: var(--glaze-blue-bd); --g-sig: var(--glaze-blue-sig); }
+.role-service { --g-fg: var(--glaze-teal-fg); --g-bg: var(--glaze-teal-bg); --g-bd: var(--glaze-teal-bd); --g-sig: var(--glaze-teal-sig); }
+.role-db { --g-fg: var(--glaze-emerald-fg); --g-bg: var(--glaze-emerald-bg); --g-bd: var(--glaze-emerald-bd); --g-sig: var(--glaze-emerald-sig); }
+.role-shared { --g-fg: var(--glaze-slate-fg); --g-bg: var(--glaze-slate-bg); --g-bd: var(--glaze-slate-bd); --g-sig: var(--glaze-slate-sig); }
+.role-ad { --g-fg: var(--glaze-cyan-fg); --g-bg: var(--glaze-cyan-bg); --g-bd: var(--glaze-cyan-bd); --g-sig: var(--glaze-cyan-sig); }
+.role-external { --g-fg: var(--glaze-amber-fg); --g-bg: var(--glaze-amber-bg); --g-bd: var(--glaze-amber-bd); --g-sig: var(--glaze-amber-sig); }
+.role-agent { --g-fg: var(--glaze-teal-fg); --g-bg: var(--glaze-teal-bg); --g-bd: var(--glaze-teal-bd); --g-sig: var(--glaze-teal-sig); }
+.role-monitor { --g-fg: var(--glaze-rose-fg); --g-bg: var(--glaze-rose-bg); --g-bd: var(--glaze-rose-bd); --g-sig: var(--glaze-rose-sig); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; font-size: 12.5px; color: var(--text-secondary); }
+.legend span { display: inline-flex; align-items: center; gap: 5px; }
+.legend svg { width: 20px; height: 20px; }
+.diagram-note { font-size: 13.5px; color: var(--text-muted); margin: 8px 0 0; }
+
+/* 流程 */
+.tabs { display: flex; flex-wrap: wrap; gap: 0; border-bottom: 1px solid var(--rule-color); margin-bottom: 16px; }
+.tab { background: transparent; border: 0; border-bottom: 2px solid transparent; padding: 7px 14px; margin-bottom: -1px; font-size: 14px; color: var(--text-secondary); }
+.tab[aria-selected="true"] { border-bottom-color: var(--rule-strong); color: var(--text-primary); font-weight: 700; }
+ol.steps { list-style: none; margin: 0; padding: 0; counter-reset: s; }
+ol.steps li { counter-increment: s; display: grid; grid-template-columns: 34px 1fr; gap: 2px 8px; padding: 11px 0; border-bottom: 1px solid var(--rule-color); }
+ol.steps li::before { content: counter(s); font-family: var(--font-mono); font-size: 13px; color: var(--cinnabar); font-weight: 600; padding-top: 3px; }
+ol.steps .route { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12.5px; margin-bottom: 3px; }
+ol.steps .arrow { color: var(--text-faint); }
+
+/* 日常巡檢與緊急操作 */
+.rt { display: grid; grid-template-columns: 26px 1fr; gap: 4px 10px; padding: 12px 0; border-bottom: 1px solid var(--rule-color); }
+.rt input[type=checkbox] { margin-top: 6px; width: 16px; height: 16px; accent-color: var(--brand); }
+.rt .exp { font-size: 13.5px; color: var(--text-secondary); }
+.rt .exp b { color: var(--text-muted); font-weight: 600; margin-right: 4px; }
+details.op { border-bottom: 1px solid var(--rule-color); }
+details.op > summary { list-style: none; cursor: pointer; padding: 13px 0; display: flex; align-items: baseline; gap: 12px; font-weight: 700; font-size: 16px; }
+details.op > summary::-webkit-details-marker { display: none; }
+details.op > summary::before { content: "+"; font-family: var(--font-mono); width: 16px; color: var(--text-muted); }
+details.op[open] > summary::before { content: "−"; }
+details.op .body { padding: 0 0 18px 28px; }
+.use { color: var(--text-secondary); margin-bottom: 8px; }
+
+/* ── 疑難排除 ───────────────────────────────── */
+.ts { display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 32px; align-items: start; }
+.ts-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.ts-chips .chip[aria-pressed="true"] { background: var(--text-primary); color: var(--bg-surface); border-color: var(--text-primary); }
+.ts-group { font-size: 12px; color: var(--text-muted); letter-spacing: 0.04em; margin: 16px 0 4px; font-weight: 600; }
+.ts-item { display: block; width: 100%; text-align: left; background: transparent; border: 0; border-bottom: 1px solid var(--rule-color); border-left: 3px solid transparent; padding: 9px 8px 9px 10px; font-size: 14px; line-height: 1.5; }
+.ts-item:hover { background: var(--bg-surface-subtle); }
+.ts-item[aria-current="true"] { border-left-color: var(--cinnabar); background: var(--bg-surface); font-weight: 600; }
+.ts-item .tag { margin-top: 4px; }
+.wiz { position: sticky; top: 124px; max-height: calc(100vh - 140px); overflow: auto; background: var(--bg-surface); border: 1px solid var(--rule-color); border-top: 2px solid var(--rule-strong); border-radius: 0 0 var(--radius-md) var(--radius-md); padding: 20px 24px 22px; min-height: 280px; }
+.wiz-empty { color: var(--text-muted); padding: 30px 0; text-align: center; }
+.wiz h4 { font-size: 20px; margin-bottom: 8px; }
+.wiz .meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0 14px; font-size: 13px; color: var(--text-muted); }
+.wiz .symptom { color: var(--text-secondary); margin-bottom: 14px; }
+.wiz .sec { font-size: 12px; font-weight: 700; letter-spacing: 0.05em; color: var(--text-muted); margin: 18px 0 6px; }
+.wiz .acts { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; align-items: center; }
+.prog { display: flex; gap: 4px; margin: 0 0 14px; }
+.prog i { flex: 1; height: 4px; background: var(--rule-color); border-radius: var(--radius-xs); }
+.prog i.done { background: var(--text-faint); }
+.prog i.cur { background: var(--cinnabar); }
+.cause-no { font-family: var(--font-mono); font-size: 13px; color: var(--cinnabar); font-weight: 600; }
+ol.plain { margin: 6px 0; padding-left: 22px; }
+ol.plain li { margin-bottom: 4px; }
+.contact-line { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 8px 0; border-bottom: 1px solid var(--rule-color); font-size: 14px; }
+.print-only { display: none; }
+
+/* ── 右側詳情 ───────────────────────────────── */
+.drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(430px, 100vw); background: var(--bg-surface); border-left: 2px solid var(--rule-strong); box-shadow: var(--shadow-drawer); transform: translateX(105%); visibility: hidden; transition: transform 0.2s ease-out, visibility 0.2s; z-index: 50; display: flex; flex-direction: column; }
+.drawer.open { transform: none; visibility: visible; }
+.drawer-head { display: grid; grid-template-columns: 44px 1fr auto; gap: 12px; align-items: center; padding: 16px 18px; border-bottom: 1px solid var(--rule-color); }
+.drawer-head .emblem svg { width: 44px; height: 44px; display: block; }
+.drawer-head h3 { font-size: 18px; }
+.drawer-head .sub { font-size: 12.5px; color: var(--text-muted); font-family: var(--font-mono); }
+.drawer-body { overflow: auto; padding: 14px 20px 30px; font-size: 14.5px; }
+.drawer-body h5 { margin: 18px 0 6px; font-size: 12px; letter-spacing: 0.05em; color: var(--text-muted); font-weight: 700; }
+.drawer-body ul { margin: 0; padding-left: 20px; }
+.drawer-body li { margin-bottom: 4px; }
+.ts-link { display: block; width: 100%; text-align: left; background: transparent; border: 0; border-bottom: 1px solid var(--rule-color); padding: 8px 0; font-size: 14px; color: var(--brand); }
+.ts-link:hover { text-decoration: underline; }
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--bg-header); color: #fff; padding: 7px 16px; border-radius: var(--radius-sm); font-size: 13.5px; opacity: 0; pointer-events: none; transition: opacity 0.2s; z-index: 80; }
+.toast.show { opacity: 1; }
+.foot { margin-top: 70px; padding-top: 14px; border-top: 1px solid var(--rule-color); font-size: 12.5px; color: var(--text-muted); }
+
+/* 窄螢幕 */
+@media (max-width: 960px) {
+  .mast { position: static; }
+  .mast-brand { display: none; }
+  .shell { grid-template-columns: 1fr; gap: 0; padding: 0 16px 60px; }
+  .toc { position: static; max-height: none; padding: 12px 0; }
+  .toc ol { display: flex; flex-wrap: wrap; border-left: 0; gap: 2px 6px; }
+  .toc a { border: 1px solid var(--rule-color); border-radius: var(--radius-sm); margin: 0; padding: 4px 9px; }
+  .toc a.on { border-color: var(--rule-strong); }
+  .toc-foot { display: none; }
+  .spread, .ts { grid-template-columns: 1fr; }
+  .wiz { position: static; max-height: none; }
+  .chapter { scroll-margin-top: 16px; }
+  .chapter > header { grid-template-columns: 1fr; }
+  .chapter .lead { grid-column: 1; }
+  .pending ul { columns: 1; }
+}
+/* 列印：展開成完整手冊 */
+@media print {
+  .mast-tools, .toc, .drawer, .toast, .btn, .copy, .diagram-bar select, .ts-chips, .ts-list, .wiz, .tabs, .search { display: none !important; }
+  .mast { position: static; background: none; color: #000; }
+  .mast-top { border: 0; padding: 0 0 8px; }
+  .mast-brand, .mast-ver { color: #000; border-color: #000; }
+  body { background: #fff; color: #000; font-size: 11pt; }
+  .shell { display: block; padding: 0; max-width: none; }
+  .chapter { break-inside: auto; margin-top: 28px; }
+  .print-only { display: block; }
+  .ts { display: block; }
+  .wiz { position: static; max-height: none; }
+  details.op { break-inside: avoid; }
+  details.op > .body { display: block; }
+  pre.cmd { white-space: pre-wrap; border: 1px solid #999; }
+  .diagram-scroll { overflow: visible; }
+  svg.arch { min-width: 0; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .drawer { transition: none; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <!-- 每個徽章 48×48 四層：底板、中調切面、精密線條、互補信號點 -->
+    <symbol id="em-user" viewBox="0 0 48 48" fill="none">
+      <rect x="6" y="6" width="36" height="36" rx="9" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-width="1.7"/>
+      <path d="M12 38c0-7 5-11 12-11s12 4 12 11z" fill="currentColor" fill-opacity="0.26"/>
+      <circle cx="24" cy="18" r="6" stroke="currentColor" stroke-width="1.8"/>
+      <path d="M12 38c0-7 5-11 12-11s12 4 12 11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+      <circle cx="36" cy="12" r="3" class="svg-signal"/>
+    </symbol>
+    <symbol id="em-iis" viewBox="0 0 48 48" fill="none">
+      <rect x="7" y="8" width="34" height="32" rx="6" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-width="1.8"/>
+      <rect x="7" y="8" width="34" height="11" rx="5" fill="currentColor" fill-opacity="0.26"/>
+      <path d="M13 14h14M13 28h22M13 34h14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+      <circle cx="35" cy="14" r="3" class="svg-signal"/>
+    </symbol>
+    <symbol id="em-web" viewBox="0 0 48 48" fill="none">
+      <rect x="6" y="9" width="36" height="30" rx="5" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-width="1.8"/>
+      <path d="M6 14a5 5 0 0 1 5-5h26a5 5 0 0 1 5 5v5H6z" fill="currentColor" fill-opacity="0.26"/>
+      <path d="M12 27h16M12 33h10M6 19h36" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+      <circle cx="35" cy="31" r="3.2" class="svg-signal"/>
+    </symbol>
+    <symbol id="em-service" viewBox="0 0 48 48" fill="none">
+      <circle cx="24" cy="24" r="16" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-width="1.8"/>
+      <circle cx="24" cy="24" r="9" fill="currentColor" fill-opacity="0.26" stroke="currentColor" stroke-width="1.6"/>
+      <path d="M24 5v6M24 37v6M5 24h6M37 24h6M10.5 10.5l4 4M33.5 33.5l4 4M37.5 10.5l-4 4M14.5 33.5l-4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+      <circle cx="24" cy="24" r="3" class="svg-signal"/>
+    </symbol>
+    <symbol id="em-db" viewBox="0 0 48 48" fill="none">
+      <path d="M9 12v24c0 3.3 6.7 6 15 6s15-2.7 15-6V12" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-width="1.8"/>
+      <ellipse cx="24" cy="12" rx="15" ry="6" fill="currentColor" fill-opacity="0.26" stroke="currentColor" stroke-width="1.8"/>
+      <path d="M9 22c0 3.3 6.7 6 15 6s15-2.7 15-6M9 30c0 3.3 6.7 6 15 6s15-2.7 15-6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+      <circle cx="33" cy="12" r="2.6" class="svg-signal"/>
+    </symbol>
+    <symbol id="em-shared" viewBox="0 0 48 48" fill="none">
+      <path d="M6 14a3 3 0 0 1 3-3h10l4 5h16a3 3 0 0 1 3 3v17a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3z" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+      <path d="M6 22h36v14a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3z" fill="currentColor" fill-opacity="0.26"/>
+      <path d="M13 30h12M13 34h8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+      <circle cx="35" cy="31" r="3" class="svg-signal"/>
+    </symbol>
+    <symbol id="em-ad" viewBox="0 0 48 48" fill="none">
+      <path d="M24 5l15 5v11c0 9.5-6.2 16.5-15 20C15.2 37.5 9 30.5 9 21V10z" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+      <path d="M24 5l15 5v11c0 9.5-6.2 16.5-15 20z" fill="currentColor" fill-opacity="0.26"/>
+      <path d="M17 23l5 5 9-10" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="35" cy="37" r="3" class="svg-signal"/>
+    </symbol>
+    <symbol id="em-external" viewBox="0 0 48 48" fill="none">
+      <rect x="6" y="14" width="26" height="26" rx="6" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-width="1.8"/>
+      <rect x="6" y="14" width="26" height="9" rx="4" fill="currentColor" fill-opacity="0.26"/>
+      <path d="M26 22L40 8M31 8h9v9" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="19" cy="32" r="3" class="svg-signal"/>
+    </symbol>
+    <symbol id="em-agent" viewBox="0 0 48 48" fill="none">
+      <path d="M8 12a5 5 0 0 1 5-5h22a5 5 0 0 1 5 5v16a5 5 0 0 1-5 5H21l-8 7v-7a5 5 0 0 1-5-5z" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+      <path d="M8 12a5 5 0 0 1 5-5h22a5 5 0 0 1 5 5v6H8z" fill="currentColor" fill-opacity="0.26"/>
+      <path d="M15 24h10M15 29h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+      <circle cx="33" cy="14" r="3" class="svg-signal"/>
+    </symbol>
+    <symbol id="em-monitor" viewBox="0 0 48 48" fill="none">
+      <rect x="5" y="9" width="38" height="26" rx="5" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-width="1.8"/>
+      <rect x="5" y="9" width="38" height="9" rx="4" fill="currentColor" fill-opacity="0.26"/>
+      <path d="M10 28h8l3-6 5 11 3-5h9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M17 41h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+      <circle cx="37" cy="13.5" r="2.5" class="svg-signal"/>
+    </symbol>
+    <marker id="arr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M1 1.5L9 5L1 8.5z"/></marker>
+  </defs>
+</svg>
+
+<header class="mast">
+  <div class="mast-top">
+    <span class="mast-brand">接手手冊</span>
+    <span class="mast-name" id="mName"></span>
+    <span class="mast-ver" id="mVer"></span>
+    <span class="mast-spacer"></span>
+    <button class="btn-ghost" id="btnTheme" type="button">深色</button>
+    <button class="btn-ghost" id="btnPrint" type="button">列印／存成 PDF</button>
+  </div>
+  <div class="mast-tools">
+    <div class="search">
+      <label class="sr" for="q">搜尋手冊</label>
+      <input id="q" type="search" autocomplete="off" placeholder="搜尋症狀、錯誤訊息、設定項目、端點…" aria-controls="results">
+      <kbd>/</kbd>
+      <div class="results" id="results" hidden></div>
+    </div>
+    <div class="vars" id="vars"></div>
+  </div>
+</header>
+<div class="sample-strip" id="sampleStrip" hidden></div>
+
+<div class="shell">
+  <nav class="toc" id="toc" aria-label="手冊目錄"></nav>
+  <main id="main"></main>
+</div>
+
+<aside class="drawer" id="drawer" aria-hidden="true" aria-label="元件詳情"></aside>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script id="manual-data" type="application/json">{"meta":{"application":"sample-app","displayName":"範例系統","version":"1.0.0","type":"網站＋背景服務","python":"3.12","prefix":"/sample-app","root":"D:\\WebServices\\sample-app","kinds":["web","services","auth"],"services":["sample-app-worker"],"factsAt":"2026-12-17T03:15:02+00:00","builtAt":"2026-12-17T03:15:02+00:00","sample":true,"sampleNote":"這是範例手冊：由部署規範 skill 附的 sample-app 產生，用來展示格式與互動。事實（架構、設定、端點、程式地圖）都是自動帶出的；系統用途與聯絡人是示意，聯絡人刻意留著「待補」，示範沒填時手冊如何提醒。","ownerLabels":{"self":"自行處理","dev":"找開發","dba":"找 DBA","ad":"找 AD 管理者","infra":"找伺服器管理者","biz":"找業務窗口"},"hostDefault":""},"overview":{"purpose":"範例系統：示範一個符合部署標準的最小專案——一個有 AD 登入的 Flask 網站，加上一個每分鐘寫一次狀態檔的背景服務。","users":"部門內的開發者與維運同仁，用來對照「標準的系統長什麼樣子」。","impact":"不影響任何業務；停擺時只影響示範與驗證部署流程。","upstream":"沒有。背景服務不取用外部資料。","downstream":"沒有。","notes":["背景服務的 `run_once()` 目前只寫狀態檔；真實系統把業務工作放在這個函式，並且要能重複執行也不會出錯。"]},"identity":[["系統名稱","範例系統（sample-app）"],["目前版本","1.0.0"],["型態","網站＋背景服務"],["網址","https://{{host}}/sample-app/"],["伺服器目錄","D:\\WebServices\\sample-app"],["Python／框架","3.12／Flask Waitress"],["背景服務","sample-app-worker"],["部署標準","v1.2"]],"quick":[{"t":"先看網站活著嗎","c":"Invoke-WebRequest 'https://{{host}}/sample-app/health' -UseBasicParsing | Select-Object StatusCode, Content","why":"200 與 ok 表示網站程序有在回應；打不開 → 疑難排除「IIS 錯誤頁」。"},{"t":"再看背景服務有沒有在成功工作","c":"Get-Service '{{service}}'; Get-Content 'D:\\WebServices\\sample-app\\shared\\data\\worker-status.json'","why":"服務 Running 不等於成功；要看狀態檔的最後成功時間是否過期。"},{"t":"最後看 log 有沒有新的錯誤","c":"Select-String -Path 'D:\\WebServices\\sample-app\\shared\\logs\\*.log' -Pattern 'ERROR|Traceback' | Select-Object -Last 10","why":"錯誤訊息通常已指出原因；把它拿去「疑難排除」搜尋。"}],"arch":{"layers":[{"id":0,"label":"使用者與入口"},{"id":1,"label":"本系統程式"},{"id":2,"label":"資料與狀態"},{"id":3,"label":"外部依賴"}],"roles":{"user":"使用者","iis":"入口（IIS）","web":"網站","service":"背景服務","db":"資料庫","shared":"共用資料夾","ad":"身分驗證（AD）","external":"外部系統","agent":"Agent 平台","monitor":"監測系統"},"nodes":[{"id":"user","role":"user","layer":0,"label":"使用者","sub":"瀏覽器","desc":"公司內網的同事，用瀏覽器打開 `https://<主機>/sample-app/`。","ok":["能打開首頁，並能登入。"],"bad":["打不開、一直轉圈，或看到 IIS 的錯誤頁（不是系統自己的畫面）。"],"where":[],"ts":[]},{"id":"iis","role":"iis","layer":0,"label":"IIS","sub":"HttpPlatformHandler","desc":"Windows Server 的網站伺服器。把 `/sample-app` 底下的請求轉給 Python 程序，並負責 HTTPS 與 `/auth/sso` 的 Windows 驗證。","ok":["IIS 管理員的站台下看得到子應用程式 `/sample-app`，且是啟動狀態。","`/sample-app/health` 回 200。"],"bad":["HTTP 502／500／503 的 IIS 錯誤頁：多半是後面的 Python 程序沒有起來。"],"where":[{"k":"設定","v":"web.config 與 IIS 子應用程式設定，由部署助手產生，不要手改"},{"k":"IIS 記錄","v":"預設在 `C:\\inetpub\\logs\\LogFiles`（依伺服器設定）"}],"ts":["web-error-page","web-404-prefix","web-old-version","web-slow","auth-popup-401","auth-sso-no-login","auth-session-lost"]},{"id":"web","role":"web","layer":1,"label":"網站","sub":"Flask · Waitress","desc":"範例系統的網站本體：處理頁面與 API、檢查登入與權限、寫 log。依部署標準提供 `/health` 與 `/version`。","ok":["`/sample-app/health` 回 200 與 `{\"status\":\"ok\"}`。","`/sample-app/version` 回 `1.0.0`（手冊產生時的版本）。"],"bad":["IIS 錯誤頁（程序沒起來）。","系統自己的「系統錯誤」畫面（程式出錯，看 log 的 Traceback）。"],"where":[{"k":"進入點","v":"app:create_app"},{"k":"日誌","v":"D:\\WebServices\\sample-app\\shared\\logs\\app.log"},{"k":"設定","v":"D:\\WebServices\\sample-app\\shared\\config\\.env"},{"k":"路由來源","v":"見「目錄與設定」章節的端點表"}],"ts":["web-error-page","web-404-prefix","web-old-version","web-slow","web-feature-500","auth-403","auth-popup-401","auth-sso-no-login","auth-ad-failed","auth-session-lost"]},{"id":"svc-sample-app-worker","role":"service","layer":1,"label":"sample-app-worker","sub":"WinSW 服務","desc":"獨立的常駐背景程式，不受網站 AppPool 回收影響。啟動指令：`python -m sample_app.worker`。","ok":["`Get-Service sample-app-worker` 是 Running。","狀態檔 `worker-status.json` 的最後成功時間在預期的間隔內。"],"bad":["服務 Stopped，或一直重新啟動。","服務是 Running 但最後成功時間過期（在跑但沒有成功）。"],"where":[{"k":"服務名稱","v":"sample-app-worker"},{"k":"日誌","v":"D:\\WebServices\\sample-app\\shared\\logs\\worker.log"},{"k":"狀態檔","v":"D:\\WebServices\\sample-app\\shared\\data\\worker-status.json"},{"k":"失敗時","v":"重啟策略 on-failure；停止最多等 30 秒"}],"ts":["svc-not-running","svc-stale","svc-gap"]},{"id":"shared","role":"shared","layer":2,"label":"shared 資料夾","sub":"設定 · 日誌 · 資料","desc":"每一版共用、換版本時不會被覆蓋的資料夾，放設定檔、log、資料與狀態檔。程式目錄是唯讀的，所有「寫入」都發生在這裡。","ok":["磁碟有足夠空間；log 持續有新紀錄；設定檔存在。"],"bad":["磁碟滿（log 與狀態檔寫不進去，服務會看起來卡住）。","設定檔被改壞（網站或服務啟動時被防呆擋下）。"],"where":[{"k":"根目錄","v":"D:\\WebServices\\sample-app\\shared"},{"k":"設定","v":"D:\\WebServices\\sample-app\\shared\\config\\.env"},{"k":"日誌","v":"D:\\WebServices\\sample-app\\shared\\logs"},{"k":"資料","v":"D:\\WebServices\\sample-app\\shared\\data"}],"ts":["svc-not-running","svc-stale"]},{"id":"ad","role":"ad","layer":3,"label":"AD 網域","sub":"LDAP(S) 驗證","desc":"公司的帳號系統。回答「這個帳號密碼對不對」，不決定能不能用本系統（那是本系統自己的開通名單）。","ok":["從伺服器連得到 AD 的 636（LDAPS）或 389（LDAP）埠。"],"bad":["連不到：所有人無法用帳號密碼登入（SSO 不受影響）。","只有單一帳號失敗：帳號鎖定或密碼過期。"],"where":[{"k":"設定","v":"AD_SERVER、AD_DOMAIN、AD_CA_FILE"},{"k":"負責人","v":"AD 管理者（見聯絡與升級路徑）"}],"ts":["auth-403","auth-popup-401","auth-sso-no-login","auth-ad-failed"]}],"edges":[{"from":"user","to":"iis","label":"HTTPS","dash":false},{"from":"iis","to":"web","label":"轉給本機埠","dash":false},{"from":"web","to":"ad","label":"LDAP(S)","dash":false},{"from":"web","to":"shared","label":"設定・log","dash":false},{"from":"svc-sample-app-worker","to":"shared","label":"log・狀態檔","dash":false}]},"flows":[{"id":"flow-request","title":"一個網頁請求怎麼走","summary":"從使用者打開網址，到畫面回來，中間經過的元件與每一站做的事。","steps":[{"from":"user","to":"iis","t":"瀏覽器送出 `https://<主機>/sample-app/…`（HTTPS）。"},{"from":"iis","to":"web","t":"IIS 依 `/sample-app` 判斷這是本系統的子應用程式，由 HttpPlatformHandler 把請求轉給本機的 Python 程序（Waitress）。"},{"from":"web","to":"web","t":"程式先檢查 Session 與角色。沒有登入或沒有權限的請求在這一步就被擋下，回 401 或 403。"},{"from":"web","to":"shared","t":"每個請求的紀錄寫進 `D:\\WebServices\\sample-app\\shared\\logs\\app.log`（輪替檔）。"},{"from":"web","to":"user","t":"回傳頁面或 JSON。出錯時，使用者看到的可能是系統自己的錯誤畫面，也可能是 IIS 的錯誤頁——兩者原因不同，排除時先分清楚。"}]},{"id":"flow-login","title":"登入：AD 帳號密碼","summary":"AD 負責回答「你是誰」，本系統自己的名單負責回答「你能不能用、能做什麼」。","steps":[{"from":"user","to":"web","t":"使用者在登入頁送出帳號與密碼（`POST /sample-app/api/auth/login`）。"},{"from":"web","to":"ad","t":"程式用 `網域\\帳號` 向 AD 驗證（LDAP 或 LDAPS，位址是設定檔的 AD_SERVER）。密碼不會寫進 log。"},{"from":"web","to":"web","t":"驗證成功只代表「他是這個人」。接著查本系統自己的開通名單：平台以 PLATFORM_USERS 設定（正式系統應為資料表）記錄已開通帳號與角色；AD 驗證成功但未開通者一律回 403。"},{"from":"web","to":"user","t":"名單裡有 → 建立 Session，回傳角色與 CSRF 權杖。名單裡沒有 → 回 403「尚未開通」（這不是故障）。"}]},{"id":"flow-sso","title":"登入：Windows SSO（自動登入）","summary":"使用者在公司網域內的電腦上，不用輸入密碼就能登入。","steps":[{"from":"user","to":"iis","t":"瀏覽器打開 `/sample-app/auth/sso`；IIS 只對這個路徑要求 Windows 驗證，確認使用者身分。"},{"from":"iis","to":"web","t":"IIS 把 Windows 權杖的 Handle 放在 `X-IIS-WindowsAuthToken` 標頭轉給程式。"},{"from":"web","to":"web","t":"程式用 Windows API 把權杖解析成帳號，並且一定 `CloseHandle` 釋放。這一步不經過 LDAP。"},{"from":"web","to":"web","t":"之後與帳密登入相同：查開通名單，決定能不能進。"},{"from":"web","to":"user","t":"若 `AUTH_SSO_ENABLED=false`，這個路徑不會登入也不會報錯，使用者改用帳號密碼。使用者按「登出」後，系統會暫停自動 SSO。"}]},{"id":"flow-worker","title":"背景服務的一輪工作","summary":"背景服務是獨立的常駐程式，不依賴網站有沒有人在用；它有沒有「成功」看狀態檔。","steps":[{"from":"svc-sample-app-worker","to":"svc-sample-app-worker","t":"WinSW 把程式當作 Windows 服務啟動，載入 `D:\\WebServices\\sample-app\\shared\\config\\.env` 並做設定檢查；設定不符就拒絕啟動。"},{"from":"svc-sample-app-worker","to":"shared","t":"成功後把「最後成功時間」與版本寫進 `D:\\WebServices\\sample-app\\shared\\data\\worker-status.json`。這是判斷服務有沒有在工作的依據，而不是服務是否 Running。"},{"from":"svc-sample-app-worker","to":"svc-sample-app-worker","t":"失敗時記一行 ERROR 與 Traceback 到 `D:\\WebServices\\sample-app\\shared\\logs\\worker.log`，稍後下一輪重試——程式不會因此結束。"},{"from":"svc-sample-app-worker","to":"svc-sample-app-worker","t":"收到停止訊號（停止服務、關機、升級）時，在 30 秒內收尾結束。"}]},{"id":"flow-release","title":"升級與回滾","summary":"每個版本放在自己的資料夾，用一個連結決定哪一版在線上；設定、log、資料放在版本之外，換版不受影響。","steps":[{"from":"","to":"","t":"部署助手把新版本放進 `releases\\<新版本>`，並在伺服器上依 `requirements.lock` 現地建立 `.venv`（不連外網）。"},{"from":"","to":"","t":"把 `current` 連結切到新版本，重啟網站與背景服務。從這一刻起線上跑的是新版。"},{"from":"","to":"","t":"回滾：把 `current` 指回前一個版本。`shared` 不動，所以設定、log、資料都還在。資料庫不會自動還原，所以回滾前要看 Migration 相容性。"}]}],"dirs":[{"path":"D:\\WebServices\\sample-app","meaning":"本系統在伺服器上的根目錄","rw":"—"},{"path":"D:\\WebServices\\sample-app\\releases\\<版本>\\app","meaning":"每一版的程式。執行時視為唯讀，升級時新增一個版本資料夾","rw":"唯讀"},{"path":"D:\\WebServices\\sample-app\\releases\\<版本>\\.venv","meaning":"該版的 Python 環境，部署助手依 requirements.lock 在伺服器上建立。不要手動安裝套件","rw":"唯讀"},{"path":"D:\\WebServices\\sample-app\\current","meaning":"目錄連結，指向目前上線的版本。IIS 與背景服務都從這裡執行；回滾就是把它指回前一版","rw":"部署助手管理"},{"path":"D:\\WebServices\\sample-app\\shared\\config\\.env","meaning":"設定檔（APP_CONFIG_FILE）。含密碼，只有被授權的人可以開啟與修改。換版本時不動","rw":"人工維護"},{"path":"D:\\WebServices\\sample-app\\shared\\logs","meaning":"日誌（APP_LOG_DIR）。網站與背景服務各自寫檔，已設定輪替","rw":"程式寫入"},{"path":"D:\\WebServices\\sample-app\\shared\\data","meaning":"資料檔與狀態檔（APP_DATA_DIR）。背景服務的最後成功時間在這裡","rw":"程式寫入"},{"path":"D:\\WebServices\\sample-app\\shared\\upload","meaning":"使用者上傳的檔案（APP_UPLOAD_DIR）","rw":"程式寫入"},{"path":"D:\\WebServices\\sample-app\\shared\\backup","meaning":"備份。換版本時不動","rw":"—"}],"injected":[{"key":"APP_CONFIG_FILE","desc":"設定檔路徑（shared\\config\\.env）"},{"key":"APP_LOG_DIR","desc":"檔案 log 寫入位置（shared\\logs）"},{"key":"APP_DATA_DIR","desc":"資料、狀態檔位置（shared\\data）"},{"key":"APP_UPLOAD_DIR","desc":"使用者上傳位置（shared\\upload）"},{"key":"APP_TEMP_DIR","desc":"暫存位置（shared\\data\\tmp）"},{"key":"APP_VERSION","desc":"這一版的版本號，/version 會回傳它"},{"key":"URL_PREFIX","desc":"系統的網址子路徑，例如 /sample-app"}],"config":[{"key":"APP_ENV","default":"development","secret":false,"desc":"執行環境。`production` 時程式啟動會檢查：AUTH_MODE 必須是 `ad`、SECRET_KEY 至少 32 字元、AD_SERVER 要有值，不符就拒絕啟動。","restart":"是","source":".env.example:3","commented":false},{"key":"SECRET_KEY","default":"","secret":true,"desc":"Session 簽章金鑰（機密）。更改後所有人會被登出一次；必須足夠長（通常至少 32 字元）。","restart":"是","source":".env.example:5","commented":false},{"key":"AUTH_MODE","default":"mock","secret":false,"desc":"登入模式：`off`、`mock`、`ad`。正式環境必須是 `ad`，否則程式拒絕啟動。","restart":"是","source":".env.example:8","commented":false},{"key":"AUTH_SSO_ENABLED","default":"false","secret":false,"desc":"是否啟用 Windows SSO（`/auth/sso`）。`false` 時即使 IIS 帶了權杖也不會登入。","restart":"是","source":".env.example:9","commented":false},{"key":"SESSION_COOKIE_SECURE","default":"false","secret":false,"desc":"Session Cookie 是否加 Secure 屬性。網站走 HTTPS 時為 `true`；若使用者實際是用 http 開啟，瀏覽器不會送回 Cookie，登入後會立刻掉線。","restart":"是","source":".env.example:11","commented":false},{"key":"AD_SERVER","default":"ldaps://<AD host FQDN>:636","secret":false,"desc":"AD 位址：`ldap://<主機>` 或 `ldaps://<主機>:636`。","restart":"是","source":".env.example:14","commented":false},{"key":"AD_DOMAIN","default":"<NetBIOS domain>","secret":false,"desc":"AD 的 NetBIOS 網域名稱，登入時組成 `網域\\帳號`（不是完整的 DNS 網域名稱）。","restart":"是","source":".env.example:15","commented":false},{"key":"AD_CA_FILE","default":"","secret":false,"desc":"AD 憑證的 CA 檔路徑。和 `ldaps://` 一起設定時才會驗證伺服器憑證；留空表示不驗證（部門預設）。","restart":"是","source":".env.example:17","commented":false},{"key":"PLATFORM_USERS","default":"","secret":false,"desc":"已開通的帳號與角色，格式 `帳號=角色`，以逗號分隔。AD 驗證成功但不在這裡的帳號會被擋下（403）。範例用設定檔記錄；正式系統應存在資料表。","restart":"是","source":".env.example:20","commented":false}],"endpoints":[{"method":"GET","path":"/sample-app/","desc":"","auth":"","source":"sample_app/__init__.py:63"},{"method":"POST","path":"/sample-app/api/auth/login","desc":"","auth":"","source":"sample_app/auth.py:84"},{"method":"POST","path":"/sample-app/api/auth/logout","desc":"","auth":"","source":"sample_app/auth.py:116"},{"method":"GET","path":"/sample-app/api/auth/me","desc":"","auth":"","source":"sample_app/auth.py:77"},{"method":"GET","path":"/sample-app/auth/sso","desc":"","auth":"","source":"sample_app/auth.py:99"},{"method":"GET","path":"/sample-app/health","desc":"","auth":"免登入","source":"sample_app/__init__.py:55"},{"method":"GET","path":"/sample-app/version","desc":"","auth":"免登入","source":"sample_app/__init__.py:59"}],"routine":[{"id":"r-health","when":["web"],"title":"網站活著：健康檢查","cmd":"Invoke-WebRequest 'https://{{host}}/sample-app/health' -UseBasicParsing | Select-Object StatusCode, Content","expect":"StatusCode 為 200，內容是 {\"status\":\"ok\"}。這支端點刻意不查資料庫，只代表網站程序有在回應。"},{"id":"r-version","when":["web"],"title":"線上版本與預期一致","cmd":"Invoke-WebRequest 'https://{{host}}/sample-app/version' -UseBasicParsing | Select-Object -ExpandProperty Content","expect":"application 是 sample-app，version 是 1.0.0（手冊產生時的版本；之後若已升級，以 CHANGELOG 最新版為準）。"},{"id":"r-login","when":["auth"],"title":"用自己的帳號登入一次","cmd":"","expect":"能登入並看到首頁。若被擋在 403，先確認自己有沒有被開通，不要立刻當成故障。"},{"id":"r-service","when":["services"],"title":"背景服務在執行","cmd":"Get-Service '{{service}}' | Format-List Name, Status, StartType","expect":"Status 為 Running，StartType 為 Automatic。"},{"id":"r-status","when":["services"],"title":"背景服務有在「成功」工作","cmd":"Get-Content 'D:\\WebServices\\sample-app\\shared\\data\\worker-status.json'; Get-Date -Format o","expect":"最後成功時間距現在不超過 3 分鐘（程式每 60 秒一輪，留兩輪的餘裕）。"},{"id":"r-errors","when":[],"title":"近期 log 有沒有新的錯誤","cmd":"Select-String -Path 'D:\\WebServices\\sample-app\\shared\\logs\\*.log' -Pattern 'ERROR|Traceback' | Select-Object -Last 10","expect":"沒有最近一天內的新紀錄。偶爾一筆單次錯誤可以先記錄，反覆出現就要處理。"},{"id":"r-disk","when":[],"title":"磁碟空間","cmd":"Get-PSDrive -PSProvider FileSystem | Select-Object Name, Used, Free","expect":"放系統的磁碟（log 與資料都寫在這裡）仍有足夠剩餘，沒有快速減少的趨勢。"}],"ts":{"modules":[{"id":"web","label":"網站（IIS）"},{"id":"auth","label":"登入與權限"},{"id":"services","label":"背景服務（WinSW）"}],"entries":[{"id":"web-error-page","title":"打開網址看到 IIS 的錯誤頁（502／500／503）","symptom":"瀏覽器顯示白底的 IIS 錯誤頁（HTTP 502.x、500.x 或 503），不是系統自己的畫面；通常整個網站都打不開。","kw":["502","500","503","IIS","錯誤頁","打不開","HttpPlatformHandler","整站"],"sev":"high","touch":["iis","web"],"first":[{"t":"先確認是整站壞掉，還是只有某一頁：直接打開健康檢查。","c":"Invoke-WebRequest 'https://{{host}}/sample-app/health' -UseBasicParsing | Select-Object StatusCode, Content"},{"t":"看網站 log 的最後 60 行，找最後一次啟動前後有沒有錯誤。","c":"Get-Content 'D:\\WebServices\\sample-app\\shared\\logs\\app.log' -Tail 60"}],"causes":[{"id":"startup-guard","t":"程式啟動被設定防呆擋下來（設定檔缺項或不符正式環境）","p":"高","sig":"log 的最後幾行是設定錯誤的訊息，之後就沒有新的紀錄；常見於剛改過 .env 或剛換版本之後。","chk":{"t":"只列出設定檔裡有哪些項目名稱（不顯示值），對照「目錄與設定」章節的項目表，看有沒有缺項。正式環境的防呆通常包含：AUTH_MODE 必須是 ad、SECRET_KEY 至少 32 字元、AD_SERVER 要有值。","c":"Get-Content 'D:\\WebServices\\sample-app\\shared\\config\\.env' | Where-Object { $_ -match '^\\s*[A-Z][A-Z0-9_]*=' } | ForEach-Object { ($_ -split '=')[0] }"},"fix":[{"t":"用有權限的帳號開啟設定檔，補上缺的項目（項目清單見「目錄與設定」章節）。設定檔含密碼，不要截圖、不要貼到聊天。","c":"notepad 'D:\\WebServices\\sample-app\\shared\\config\\.env'"},{"t":"存檔後重啟網站（回收 AppPool），見「緊急操作」。"}],"own":"self","avoid":"不要為了讓它啟動而把 AUTH_MODE 改成 mock 或 off：正式環境會變成沒有登入保護。","verify":"健康檢查回 200，log 出現新的啟動紀錄。","ref":"ops-restart-web"},{"id":"after-release","t":"剛升級完才壞：新版本本身有問題或套件沒裝好","p":"高","sig":"壞掉的時間點剛好在升級之後；log 或事件檢視器有 ModuleNotFoundError／ImportError／SyntaxError。","chk":{"t":"比對目前版本與出問題的時間，並到 log 搜尋載入錯誤。","c":"Select-String -Path 'D:\\WebServices\\sample-app\\shared\\logs\\*.log' -Pattern 'ModuleNotFoundError|ImportError|SyntaxError' | Select-Object -Last 5"},"fix":[{"t":"不要在伺服器上手動 pip install——環境是部署助手依 requirements.lock 重建的，手動裝的東西下次升級就消失。"},{"t":"先回滾到上一個版本讓使用者能用，再把故障資料包交給開發。"}],"own":"self","avoid":"不要直接修改 releases 底下的程式檔——程式目錄視為唯讀，下次升級會被覆蓋，也會讓線上版本與版本控制不一致。","verify":"/version 顯示回滾後的版本，健康檢查回 200。","ref":"ops-rollback"},{"id":"apppool-stuck","t":"AppPool 卡住，或被回收後 Python 程序沒有重新起來","p":"中","sig":"健康檢查時好時壞；閒置一陣子之後第一次開很久；log 有一段時間完全沒有紀錄。","chk":{"t":"找出本系統的 AppPool 與實體路徑，確認指向 current。","c":"Import-Module WebAdministration; Get-WebApplication | Where-Object { $_.path -eq '/sample-app' } | Select-Object path, applicationPool, PhysicalPath"},"fix":[{"t":"回收該 AppPool（把上一步查到的 applicationPool 名稱填進去）。","c":"Restart-WebAppPool -Name '<applicationPool 名稱>'"}],"own":"self","verify":"健康檢查回 200。","ref":"ops-restart-web"},{"id":"iis-site-stopped","t":"IIS 站台或網站服務本身停了","p":"低","sig":"連本機其他網站也打不開，或 IIS 管理員裡站台是停止狀態。","chk":{"t":"確認 IIS 服務與站台狀態。","c":"Get-Service W3SVC; Import-Module WebAdministration; Get-Website | Select-Object Name, State"},"fix":[{"t":"若是 W3SVC 停了，通知伺服器管理者；站台停止則由有權限的人在 IIS 管理員啟動。"}],"own":"infra","verify":"站台狀態為 Started，健康檢查回 200。"}],"esc":"以上都不符合，或回滾後仍然打不開：先執行「收集故障資料包」，再聯絡開發。","module":"web"},{"id":"web-404-prefix","title":"頁面打得開，但連結、圖片、樣式或轉址跑到錯誤的網址（404）","symptom":"首頁正常，點某個連結或載入圖片、樣式、API 時 404，或登入後被轉到網站根目錄 `/` 而不是 `/sample-app/`。","kw":["404","子路徑","URL_PREFIX","連結","轉址","靜態檔","樣式","圖片"],"sev":"mid","touch":["iis","web"],"first":[{"t":"記下出錯的完整網址，看它有沒有帶 `/sample-app`。沒帶 → 程式把路徑寫死成以 `/` 開頭。"}],"causes":[{"id":"hardcoded-path","t":"程式（前端或後端）寫死了以 `/` 開頭的路徑，沒有帶系統的子路徑","p":"高","sig":"錯誤網址是 `https://{{host}}/xxx` 而不是 `https://{{host}}/sample-app/xxx`；只有特定頁面或功能出錯。","chk":{"t":"在瀏覽器開發者工具的 Network 分頁，看失敗請求的網址。"},"fix":[{"t":"這是程式問題：整個系統掛在 `/sample-app` 底下，所有連結、靜態檔、轉址都要由框架產生（url_for／reverse 等），不能寫死。把失敗網址與出錯頁面交給開發修正。"}],"own":"dev","avoid":"不要在 IIS 加轉址規則來「救」——會掩蓋問題，之後換版更難查。"},{"id":"prefix-mismatch","t":"IIS 子應用程式的路徑與系統設定的 URL_PREFIX 不一致","p":"低","sig":"整個系統所有頁面都 404，或所有連結都多／少一層路徑；通常發生在剛搬站或剛改站台名稱之後。","chk":{"t":"對照 IIS 子應用程式路徑與預期的 `/sample-app`。","c":"Import-Module WebAdministration; Get-WebApplication | Select-Object path, applicationPool, PhysicalPath"},"fix":[{"t":"子應用程式路徑與 URL_PREFIX 由部署助手一起設定，不要單獨手改其中一邊；請用部署助手重新部署本系統，或聯絡負責部署的人。"}],"own":"infra","verify":"`/sample-app/health` 回 200，頁面連結都帶 `/sample-app`。"}],"esc":"確認不是上面兩種：收集故障資料包（附上出錯網址），聯絡開發。","module":"web"},{"id":"web-old-version","title":"升級後，畫面或 /version 還是舊版","symptom":"已經部署新版本，但 `/sample-app/version` 顯示舊的版本號，或新功能沒出現。","kw":["升級","版本","version","舊版","快取","current","部署失敗"],"sev":"mid","touch":["iis","web"],"first":[{"t":"取得線上實際回報的版本。手冊產生時的版本是 1.0.0；若之後已升級，以 CHANGELOG 為準。","c":"Invoke-WebRequest 'https://{{host}}/sample-app/version' -UseBasicParsing | Select-Object -ExpandProperty Content"},{"t":"看 current 目前指向哪一個版本資料夾。","c":"(Get-Item 'D:\\WebServices\\sample-app\\current').Target; Get-ChildItem 'D:\\WebServices\\sample-app\\releases' | Select-Object Name, LastWriteTime"}],"causes":[{"id":"current-not-switched","t":"部署在中途失敗，current 還指向舊版本","p":"高","sig":"releases 底下已經有新版本資料夾，但 current 指向的是舊的。","chk":{"t":"比對上面兩個指令的結果。"},"fix":[{"t":"不要手動改 current。回到部署助手看這次部署的紀錄與失敗原因，修正後重新部署；線上版本在部署失敗時不受影響。"}],"own":"dev","avoid":"不要手動把 current 指到沒有完整部署的版本資料夾（沒有 .venv 或資料庫尚未更新會直接起不來）。"},{"id":"process-not-restarted","t":"current 已切換，但網站程序沒有重新啟動","p":"中","sig":"current 指向新版本，但 /version 還是舊的。","chk":{"t":"同上，/version 與 current 的版本不一致。"},"fix":[{"t":"回收 AppPool 讓 Python 程序重新載入。"}],"own":"self","verify":"/version 與 current 指向的版本一致。","ref":"ops-restart-web"},{"id":"browser-cache","t":"瀏覽器快取了舊的畫面（只有使用者端看到舊版）","p":"中","sig":"/version 已經是新版，但畫面是舊的；別人的電腦正常。","chk":{"t":"在該使用者的瀏覽器按 Ctrl+F5 強制重新整理，或用無痕視窗開。"},"fix":[{"t":"請使用者強制重新整理；仍然舊版時，請開發確認前端建置與檔名是否有 hash。"}],"own":"self","verify":"強制重新整理後畫面是新版。"}],"esc":"版本與預期不符、又找不到原因：收集故障資料包（含 current 與 releases 的清單），聯絡部署負責人。","module":"web"},{"id":"web-slow","title":"網站很慢，或偶爾逾時","symptom":"頁面載入要好幾秒以上、操作後轉圈很久，或間歇性逾時；不是完全打不開。","kw":["慢","逾時","timeout","卡","效能","冷啟動","AppPool"],"sev":"mid","touch":["iis","web"],"first":[{"t":"量一次健康檢查的回應時間。這支端點不查資料庫，慢的話問題在網站程序或主機本身。","c":"Measure-Command { Invoke-WebRequest 'https://{{host}}/sample-app/health' -UseBasicParsing | Out-Null } | Select-Object TotalSeconds"},{"t":"看主機資源：磁碟剩餘空間與吃最多 CPU 的程序。","c":"Get-PSDrive -PSProvider FileSystem | Select-Object Name, Used, Free; Get-Process | Sort-Object CPU -Descending | Select-Object -First 8 Name, CPU, WS"}],"causes":[{"id":"cold-start","t":"閒置一陣子後第一次請求特別慢（AppPool 回收後冷啟動）","p":"高","sig":"第一次慢、之後馬上正常；一段時間沒人用之後又發生。","chk":{"t":"連續打兩次健康檢查，比較第一次與第二次的秒數。"},"fix":[{"t":"這是 IIS 回收機制造成的常見現象，通常可接受。若使用者經常抱怨，記錄發生時段，請開發與伺服器管理者評估 AppPool 的閒置逾時設定。"}],"own":"infra"},{"id":"downstream-slow","t":"資料庫或外部系統回應慢，網站在等它","p":"中","sig":"健康檢查很快，但有查資料的頁面很慢；log 裡同一個請求的前後時間差很大。","chk":{"t":"到「疑難排除」找對應的資料庫或外部系統項目，先確認下游是否正常。"},"fix":[{"t":"網站本身沒有問題時，處理方向在下游：資料庫找 DBA，外部系統找該系統窗口。"}],"own":"dba"},{"id":"host-resource","t":"主機資源不足（磁碟滿、記憶體或 CPU 被占滿）","p":"中","sig":"上一步的磁碟剩餘接近 0，或某個程序長時間占滿 CPU。","chk":{"t":"看上面「先確認」的輸出。"},"fix":[{"t":"磁碟滿：先確認是不是 log 或暫存資料暴增（shared\\logs、shared\\data\\tmp），不要直接刪除，先回報負責人決定。其他資源問題通知伺服器管理者。"}],"own":"infra","avoid":"不要為了騰空間直接刪 shared 底下的檔案——裡面有設定、狀態檔與使用者資料。"},{"id":"long-request","t":"某個功能在請求中做長時間工作，佔住網站程序","p":"低","sig":"只有特定功能（匯出、批次處理）慢，而且在執行時其他人也變慢。","chk":{"t":"到 log 找該功能執行的起訖時間。"},"fix":[{"t":"依部署標準，長時間任務應該放到背景服務，不放在網站程序。把功能名稱與時間交給開發評估。"}],"own":"dev"}],"esc":"找不到明確原因：收集故障資料包，記下發生時段與操作，聯絡開發。","module":"web"},{"id":"web-feature-500","title":"某個功能按下去出現「系統錯誤」，或 API 回 500","symptom":"網站整體正常，但特定操作失敗：畫面顯示錯誤、按鈕沒反應，或瀏覽器 Network 看到 500。","kw":["500","系統錯誤","Traceback","exception","功能失敗","API"],"sev":"mid","touch":["web"],"first":[{"t":"記下發生時間、操作的帳號與步驟。然後到 log 找同一時間的錯誤與 Traceback。","c":"Select-String -Path 'D:\\WebServices\\sample-app\\shared\\logs\\*.log' -Pattern 'Traceback|ERROR' -Context 0,12 | Select-Object -Last 3"}],"causes":[{"id":"code-error","t":"程式錯誤（log 有 Traceback，且每次重現都一樣）","p":"高","sig":"log 裡有完整的 Traceback，最後一行指出錯誤種類（KeyError、TypeError…）。","chk":{"t":"把 Traceback 完整複製出來。"},"fix":[{"t":"這需要修改程式。把「發生時間、操作步驟、Traceback」交給開發；若剛升級，也可先回滾。"}],"own":"dev","ref":"ops-rollback"},{"id":"downstream-error","t":"下游（資料庫、外部系統）回錯誤，Traceback 的最後是連線或權限訊息","p":"中","sig":"Traceback 最後出現 connection、timeout、permission denied、401／403 之類。","chk":{"t":"依訊息到「疑難排除」找資料庫、AD 或外部系統對應的項目。"},"fix":[{"t":"先處理下游連線或權限，再重試原本的操作。"}],"own":"dba"},{"id":"bad-input","t":"只有特定資料或特定使用者會出錯（輸入或資料本身有問題）","p":"中","sig":"換一筆資料或換一個人就正常。","chk":{"t":"用相同步驟換一筆資料、或換另一個帳號重試。"},"fix":[{"t":"記下是哪一筆資料或哪個帳號，連同 Traceback 交給開發判斷是資料問題還是程式沒處理好。"}],"own":"dev"}],"esc":"收集故障資料包，附上操作步驟與發生時間，聯絡開發。","module":"web"},{"id":"auth-403","title":"AD 登入成功，但顯示「沒有使用權限」或「尚未開通」（403）","symptom":"使用者帳密正確、能通過 AD 驗證，但進不了系統，畫面或 API 回 403。通常只有一兩個人遇到。","kw":["403","沒有權限","尚未開通","RBAC","名單","角色","進不去","Forbidden"],"sev":"low","touch":["web","ad"],"first":[{"t":"先確認這是設計行為而不是故障：AD 驗證成功只代表「他是這個人」，能不能用要看本系統自己的開通名單。名單的記錄方式：平台以 PLATFORM_USERS 設定（正式系統應為資料表）記錄已開通帳號與角色；AD 驗證成功但未開通者一律回 403。"},{"t":"向使用者確認他登入時用的帳號格式，並記下時間，方便到 log 對照。"}],"causes":[{"id":"not-enabled","t":"這個帳號還沒被開通（名單裡沒有）","p":"高","sig":"新同仁或第一次使用；其他人都正常。","chk":{"t":"請系統管理員在名單中查這個帳號。名單位置與查詢方式見上方說明。"},"fix":[{"t":"由系統管理員依申請流程，在名單加入該帳號與角色。這不需要改程式或重啟。"}],"own":"self","avoid":"不要用改程式、放寬檢查或共用別人的帳號來「讓他先進去」——開通名單是權限控管的依據。","verify":"使用者重新登入後可以進入系統。"},{"id":"account-format","t":"帳號格式與名單不一致（大小寫、網域前綴、工號 vs 帳號名稱）","p":"中","sig":"名單裡看起來有這個人，但登入仍被拒；或同一個人換一種寫法登入就可以。","chk":{"t":"對照名單中的帳號寫法與使用者實際輸入的寫法。"},"fix":[{"t":"請使用者改用名單上的寫法登入；若是名單登記錯誤，由系統管理員更正。長期要統一寫法，記給開發。"}],"own":"self"},{"id":"auth-mode-wrong","t":"AUTH_MODE 不是 ad（設定錯誤）","p":"低","sig":"所有人都被拒，或有開發用的測試帳號可以登入。正式環境設成 mock 或 off 時程式應該拒絕啟動；若遇到，表示設定被改過。","chk":{"t":"查看設定檔中 AUTH_MODE 與 APP_ENV 的值（只看這兩行，避免露出密碼）。","c":"Select-String -Path 'D:\\WebServices\\sample-app\\shared\\config\\.env' -Pattern '^(AUTH_MODE|APP_ENV)='"},"fix":[{"t":"正式環境 AUTH_MODE 必須是 ad。改回後重啟網站，並通知開發確認是誰改的、為什麼改。"}],"own":"self","ref":"ops-restart-web"}],"esc":"名單與設定都正確但仍被拒：收集故障資料包，附上帳號（不要附密碼）與時間，聯絡開發。","module":"auth"},{"id":"auth-popup-401","title":"瀏覽器跳出 Windows 帳號密碼視窗","symptom":"打開系統或登入時，瀏覽器彈出「Windows 安全性」的帳號密碼對話框，而不是系統自己的登入頁。","kw":["Windows 帳密視窗","401","彈窗","NTLM","Negotiate","安全性視窗","SSO"],"sev":"low","touch":["iis","web","ad"],"first":[{"t":"問清楚視窗是在哪個網址出現的：只在 `/sample-app/auth/sso` 出現，還是在別的頁面或操作也會出現。"},{"t":"問使用者的電腦是否已加入公司網域，並且是用公司網路或 VPN 連線。"}],"causes":[{"id":"not-intranet-zone","t":"使用者電腦沒有加入網域，或瀏覽器不信任這個網站（不在「近端內部網路」區域）","p":"高","sig":"只在 `/auth/sso` 出現；網域內的電腦正常，個人或外部電腦會跳。","chk":{"t":"換一台已加入網域的公司電腦試試。"},"fix":[{"t":"在視窗按取消，改用系統登入頁的帳號密碼登入即可。要自動登入，需由資訊單位把本站加入該電腦的信任網站（通常用群組原則統一設定）。"}],"own":"infra"},{"id":"api-returns-401","t":"程式在不該回 401 的地方回了 401","p":"中","sig":"在 `/auth/sso` 以外的頁面或某個 API 操作時出現視窗。","chk":{"t":"記下出現視窗的網址與操作，在瀏覽器 Network 分頁看哪個請求回 401。"},"fix":[{"t":"部署標準規定：沒權限一律回 403，不回 401，因為 401 會讓 IIS 觸發 Windows 驗證的視窗。這是程式問題，請開發修正。"}],"own":"dev"},{"id":"iis-auth-wrong","t":"IIS 對不該啟用 Windows 驗證的路徑也開了驗證","p":"低","sig":"整個網站每次都跳視窗，不分頁面。通常發生在重新部署或 IIS 設定被手動改過之後。","chk":{"t":"請伺服器管理者確認：只有 `/auth/sso` 啟用 Windows 驗證，網站其他部分應為匿名驗證。"},"fix":[{"t":"不要手改 IIS 驗證設定。用部署助手重新部署本系統，讓它重新產生 web.config 與 IIS 設定。"}],"own":"infra"}],"esc":"收集故障資料包，附上出現視窗的網址與使用者的電腦環境（是否在網域內），聯絡開發。","module":"auth"},{"id":"auth-sso-no-login","title":"SSO 沒有自動登入，每次都要手動輸入帳密","symptom":"同事期待打開網址就自動登入，但每次都停在登入頁，需要輸入帳號密碼。","kw":["SSO","單一登入","自動登入","Windows 驗證","登入頁","AUTH_SSO_ENABLED"],"sev":"low","touch":["iis","web","ad"],"first":[{"t":"確認使用者最近有沒有按過「登出」。登出後系統會刻意暫停自動 SSO，避免登出後馬上又被自動登入。"}],"causes":[{"id":"logged-out-paused","t":"使用者剛登出過，系統暫停了自動 SSO（設計如此）","p":"高","sig":"使用者說「登出後再開就變成要輸入密碼」。","chk":{"t":"關閉瀏覽器再重新打開網址。"},"fix":[{"t":"這是預期行為。使用者重新用帳號密碼登入一次後，下次會恢復自動登入。"}],"own":"self"},{"id":"sso-disabled","t":"設定檔把 SSO 關掉了（AUTH_SSO_ENABLED=false）","p":"中","sig":"所有人都沒有自動登入，不是個別使用者。","chk":{"t":"查看設定值。","c":"Select-String -Path 'D:\\WebServices\\sample-app\\shared\\config\\.env' -Pattern '^AUTH_SSO_ENABLED='"},"fix":[{"t":"確認是不是刻意關閉。若是誤設，改為 true 後重啟網站。"}],"own":"self","ref":"ops-restart-web"},{"id":"iis-sso-not-enabled","t":"IIS 沒有對 `/auth/sso` 啟用 Windows 驗證，或瀏覽器不信任站台","p":"中","sig":"設定檔正確、使用者沒登出過，仍沒有自動登入；常見於重新部署後或個人電腦。","chk":{"t":"請伺服器管理者確認 `/auth/sso` 的 Windows 驗證已啟用、匿名驗證已停用；再確認使用者的瀏覽器把本站視為內部網路。"},"fix":[{"t":"用部署助手重新部署，讓 IIS 設定回到標準。個別電腦的信任網站設定交給資訊單位。"}],"own":"infra"}],"esc":"收集故障資料包，聯絡開發；SSO 不影響使用者以帳號密碼登入，可先請使用者改用帳密。","module":"auth"},{"id":"auth-ad-failed","title":"確定密碼正確，但帳密登入失敗或一直轉圈","symptom":"輸入正確的帳號密碼，卻顯示登入失敗，或按下登入後很久才回應。","kw":["AD","LDAP","LDAPS","登入失敗","密碼","鎖定","連不到","憑證","636"],"sev":"high","touch":["web","ad"],"first":[{"t":"問清楚是所有人都失敗，還是只有某個人。所有人 → 系統到 AD 的連線有問題；單一個人 → 多半是那個帳號本身。"},{"t":"從伺服器測試能不能連到 AD 的埠（把 AD 位址換成設定檔裡 AD_SERVER 的主機名稱，LDAPS 是 636、LDAP 是 389）。","c":"Test-NetConnection -ComputerName '<AD 主機名稱>' -Port 636"}],"causes":[{"id":"ad-unreachable","t":"伺服器連不到 AD（網路、防火牆或 AD 主機故障）","p":"高","sig":"所有人都登入失敗；上面的連線測試 TcpTestSucceeded 為 False；log 有連線逾時或 socket 錯誤。","chk":{"t":"看上一步的 TcpTestSucceeded。再看網站 log 有沒有連線錯誤。","c":"Select-String -Path 'D:\\WebServices\\sample-app\\shared\\logs\\*.log' -Pattern 'LDAP|socket|timed out|Connection' | Select-Object -Last 5"},"fix":[{"t":"通知網路／AD 管理者確認 AD 主機與防火牆。使用 Windows SSO 登入的人不受影響（SSO 不經過 LDAP）；用帳號密碼登入的人在 AD 恢復前無法登入。"}],"own":"ad","verify":"連線測試成功，使用者可以登入。"},{"id":"ad-config-wrong","t":"AD_SERVER、AD_DOMAIN 設定錯誤（協定、埠號、網域名稱）","p":"中","sig":"剛改過設定或剛換環境之後才失敗；AD 連線測試是通的。","chk":{"t":"查看設定值（只看 AD 相關的三項）。","c":"Select-String -Path 'D:\\WebServices\\sample-app\\shared\\config\\.env' -Pattern '^(AD_SERVER|AD_DOMAIN|AD_CA_FILE)='"},"fix":[{"t":"AD_SERVER 要寫完整，例如 `ldaps://<AD 主機>:636` 或 `ldap://<主機>`；AD_DOMAIN 是 NetBIOS 網域名稱，不是完整網域名稱。改正後重啟網站。"}],"own":"self","ref":"ops-restart-web"},{"id":"ad-cert","t":"有設定 AD_CA_FILE 驗證憑證，但憑證檔過期、遺失或與 AD 的憑證不符","p":"中","sig":"log 有 SSL／certificate 相關錯誤；只有 AD_CA_FILE 有值時才會驗證。","chk":{"t":"確認設定的 CA 檔存在，並看 log 有沒有憑證錯誤。","c":"Select-String -Path 'D:\\WebServices\\sample-app\\shared\\logs\\*.log' -Pattern 'certificate|SSL|CERT' | Select-Object -Last 5"},"fix":[{"t":"向 AD 管理者取得正確的 CA 憑證檔，放到設定指定的位置。需要緊急恢復時，經負責人同意後可暫時清空 AD_CA_FILE 讓系統不驗證憑證（部門預設不強制驗證），之後要補回。"}],"own":"ad","avoid":"不要自己用任意憑證替換；改設定前先取得負責人同意，並記錄改動時間。"},{"id":"account-locked","t":"只有某個帳號失敗：密碼過期或帳號被鎖定","p":"中","sig":"其他人都能登入，只有這個人不行；他在別的公司系統也登不進去。","chk":{"t":"請該使用者試著登入 Windows 或其他公司系統。"},"fix":[{"t":"請使用者向 AD 管理者（IT 服務台）解鎖或重設密碼。本系統不處理帳號鎖定。"}],"own":"ad"}],"esc":"收集故障資料包（不要附密碼），聯絡開發與 AD 管理者。","module":"auth"},{"id":"auth-session-lost","title":"登入後馬上被登出，或一直回到登入頁","symptom":"輸入帳密後看起來登入成功，但下一個動作又回到登入頁；或用一陣子就突然被登出。","kw":["被登出","Session","Cookie","登入頁","迴圈","SECRET_KEY","Secure"],"sev":"mid","touch":["web","iis"],"first":[{"t":"問使用者是用 http 還是 https 打開網址。再問是所有人還是個別電腦。"}],"causes":[{"id":"secure-cookie-http","t":"SESSION_COOKIE_SECURE=true，但使用者是用 http 打開（瀏覽器不會送回 Cookie）","p":"高","sig":"所有人登入後立刻掉線；改用 https 網址就正常。","chk":{"t":"對照網址列是 http 還是 https，並查看設定值。","c":"Select-String -Path 'D:\\WebServices\\sample-app\\shared\\config\\.env' -Pattern '^SESSION_COOKIE_SECURE='"},"fix":[{"t":"網站走 https 時應為 true：請使用者一律用 https 網址。若站台實際沒有 https，才需與開發討論，不要自行改成 false。"}],"own":"self"},{"id":"secret-key-changed","t":"SECRET_KEY 被更動或不一致，舊的登入狀態全部失效","p":"中","sig":"剛改過設定檔或剛重新部署之後，所有人都被登出一次；之後重新登入就正常。","chk":{"t":"確認設定檔最近是否被修改。","c":"Get-Item 'D:\\WebServices\\sample-app\\shared\\config\\.env' | Select-Object LastWriteTime"},"fix":[{"t":"改了 SECRET_KEY 本來就會讓所有人重新登入一次，之後正常就不用處理。若持續掉線，通知開發檢查是否有多個程序使用不同的金鑰。"}],"own":"dev"},{"id":"cookie-path","t":"Cookie 的路徑與系統的子路徑不一致（程式問題）","p":"低","sig":"在 `/sample-app` 之外的路徑才有問題，或升級後才出現。","chk":{"t":"在瀏覽器開發者工具的 Application → Cookies 看 Session Cookie 的 Path 是否以 `/sample-app` 開頭。"},"fix":[{"t":"這是程式問題，請開發檢查 Session Cookie 的 Path 設定。"}],"own":"dev"}],"esc":"收集故障資料包，附上瀏覽器 Cookie 的截圖（遮住值），聯絡開發。","module":"auth"},{"id":"svc-not-running","title":"背景服務停了，或一直在重新啟動","symptom":"`Get-Service` 顯示 Stopped，或狀態反覆在 Running／Starting 之間跳；資料沒有更新。","kw":["服務","WinSW","Stopped","重啟","一直重啟","啟動失敗","service","背景"],"sev":"high","touch":["service","shared"],"first":[{"t":"看服務現在的狀態與啟動方式。","c":"Get-Service '{{service}}' | Format-List Name, Status, StartType"},{"t":"看背景服務 log 的最後 80 行：最後一次啟動前後有沒有錯誤。","c":"Get-Content 'D:\\WebServices\\sample-app\\shared\\logs\\worker.log' -Tail 80"}],"causes":[{"id":"manually-stopped","t":"有人手動停止了服務（或部署中途停了沒再啟動）","p":"高","sig":"狀態是 Stopped，log 最後一行是正常的「停止」紀錄，沒有錯誤。","chk":{"t":"問一下最近有沒有人在維護或部署；看 log 最後時間。"},"fix":[{"t":"確認沒有人正在維護後，啟動服務。","c":"Start-Service '{{service}}'"}],"own":"self","verify":"狀態為 Running，log 出現新的啟動紀錄，狀態檔的時間會更新。","ref":"ops-restart-service"},{"id":"startup-fail","t":"程式啟動時就失敗（設定缺項或不符正式環境的防呆）","p":"高","sig":"狀態反覆啟動又結束；log 每次都在同一個地方出現設定錯誤後結束。","chk":{"t":"看 log 最後一次啟動的錯誤；列出設定檔有哪些項目（不顯示值）對照缺項。","c":"Get-Content 'D:\\WebServices\\sample-app\\shared\\config\\.env' | Where-Object { $_ -match '^\\s*[A-Z][A-Z0-9_]*=' } | ForEach-Object { ($_ -split '=')[0] }"},"fix":[{"t":"與網站共用同一份設定檔（shared\\config\\.env）。補上缺項後重啟服務。設定檔含密碼，不要截圖或貼到聊天。"}],"own":"self","avoid":"不要把 AUTH_MODE 改成 mock 來讓它啟動。","ref":"ops-restart-service"},{"id":"exit-on-error","t":"連不到資料庫、設備或外部系統，程式直接結束（被 WinSW 不斷重新拉起）","p":"中","sig":"log 最後是連線錯誤，隨後程式結束；每隔一小段時間就重複一次。","chk":{"t":"到 log 找連線錯誤，確認下游目前是否可連。"},"fix":[{"t":"標準做法是「記錄錯誤、稍等再重試、不要結束程式」。若程式真的直接結束，是程式缺陷，請開發修正；先處理下游連線（找資料庫或該系統窗口），下游恢復後服務就會穩定。"}],"own":"dev"},{"id":"after-release-svc","t":"剛升級後才壞：缺套件或新版本有問題","p":"中","sig":"壞掉的時間點剛好在升級之後；log 有 ModuleNotFoundError／ImportError。","chk":{"t":"到 log 搜尋載入錯誤。","c":"Select-String -Path 'D:\\WebServices\\sample-app\\shared\\logs\\*.log' -Pattern 'ModuleNotFoundError|ImportError' | Select-Object -Last 5"},"fix":[{"t":"回滾到上一版，再把故障資料包交給開發。不要在伺服器上手動 pip install。"}],"own":"self","ref":"ops-rollback"}],"esc":"服務仍無法穩定執行：收集故障資料包，聯絡開發。","module":"services"},{"id":"svc-stale","title":"服務看起來在跑，但「最後成功時間」過期、資料沒有更新","symptom":"服務狀態是 Running，但狀態檔的最後成功時間很久以前；或監測系統告警「很久沒有成功」；下游看不到新資料。","kw":["lastSuccess","最後成功","沒更新","過期","卡住","狀態檔","worker-status","資料沒進來","心跳"],"sev":"high","touch":["service","shared","external"],"first":[{"t":"讀狀態檔，看最後成功時間與現在差多少。","c":"Get-Content 'D:\\WebServices\\sample-app\\shared\\data\\worker-status.json'; Get-Date -Format o"},{"t":"搜尋 log 最近的錯誤。","c":"Select-String -Path 'D:\\WebServices\\sample-app\\shared\\logs\\worker.log' -Pattern 'ERROR|Traceback|failed' -Context 0,8 | Select-Object -Last 3"}],"causes":[{"id":"run-failing","t":"每一輪工作都在失敗（log 反覆出現同一個錯誤）","p":"高","sig":"log 每個週期都有 ERROR／Traceback；服務沒結束，只是一直失敗。","chk":{"t":"看上面搜尋到的錯誤種類。"},"fix":[{"t":"依錯誤種類處理：連線或逾時 → 確認下游系統；permission denied → 找 DBA；其他 Traceback → 交給開發。服務本身通常不需要重啟，下游恢復後下一輪會自己成功。"}],"own":"dev","verify":"下一個週期結束後，狀態檔的最後成功時間更新。"},{"id":"hung","t":"程式卡住（log 很久沒有新紀錄，也沒有錯誤）","p":"中","sig":"log 的最後一行時間距離現在遠超過一個週期；沒有錯誤；服務狀態是 Running。","chk":{"t":"比對 log 最後一行的時間與現在。","c":"Get-Item 'D:\\WebServices\\sample-app\\shared\\logs\\worker.log' | Select-Object LastWriteTime; Get-Date"},"fix":[{"t":"先收集故障資料包保留現場，再重啟服務。重啟前請看一下重複執行的防護說明：單一 Worker 程序，每輪以狀態檔記錄已處理的時間點"}],"own":"self","avoid":"不要重啟了事就算：卡住的原因要交給開發，不然會再發生。","verify":"重啟後 log 有新的啟動紀錄，下一個週期狀態檔時間更新。","ref":"ops-restart-service"},{"id":"status-write-fail","t":"工作其實成功了，但狀態檔寫不進去（磁碟滿或權限問題）","p":"低","sig":"log 顯示工作成功，卻有寫檔錯誤；或 data 資料夾所在的磁碟空間為零。","chk":{"t":"看磁碟剩餘空間與狀態檔的修改時間。","c":"Get-PSDrive -PSProvider FileSystem | Select-Object Name, Free; Get-Item 'D:\\WebServices\\sample-app\\shared\\data\\worker-status.json' | Select-Object LastWriteTime"},"fix":[{"t":"磁碟滿：通知伺服器管理者與負責人，不要直接刪除 shared 底下的檔案。權限問題：交給伺服器管理者與開發。"}],"own":"infra"},{"id":"clock-skew","t":"主機時間不準或時區錯誤，導致時間比對失真","p":"低","sig":"狀態檔的時間看起來是未來，或與現在差整數個小時。","chk":{"t":"對照主機現在時間與狀態檔裡的時間。","c":"Get-Date -Format o; (Get-TimeZone).Id"},"fix":[{"t":"通知伺服器管理者校正時間與時區。不要手動改狀態檔的時間來讓它「看起來正常」。"}],"own":"infra"}],"esc":"收集故障資料包，附上狀態檔內容與 log 錯誤，聯絡開發。","module":"services"},{"id":"svc-gap","title":"停機或當機一段時間後，資料出現缺口","symptom":"服務停過（維護、當機、主機重開），恢復後發現那段時間的資料沒有產生或沒有同步。","kw":["補跑","缺口","漏資料","catch up","重複","停機","重複匯入","dedup"],"sev":"mid","touch":["service","external"],"first":[{"t":"先確認停機的起訖時間（服務停止到恢復的時間）。"},{"t":"對照系統宣告的補跑機制：啟動時比對狀態檔的最後成功時間，超過一個週期就立即補跑"},{"t":"對照系統宣告的重複執行防護：單一 Worker 程序，每輪以狀態檔記錄已處理的時間點"}],"causes":[{"id":"catchup-in-progress","t":"補跑機制正在處理，只是還沒追上來","p":"高","sig":"服務剛恢復不久；log 顯示正在補處理過去的區間。","chk":{"t":"看 log 最後幾十行是否有補處理的紀錄，狀態檔時間是否持續往前推。","c":"Get-Content 'D:\\WebServices\\sample-app\\shared\\logs\\worker.log' -Tail 60"},"fix":[{"t":"等它追上，不要手動介入。追上後缺口應該消失。"}],"own":"self"},{"id":"beyond-catchup","t":"停機時間超過補跑機制能涵蓋的範圍","p":"中","sig":"服務已經正常，但某一段時間的資料永遠補不回來。","chk":{"t":"對照停機時長與上面的補跑說明。"},"fix":[{"t":"這需要開發與資料負責人評估怎麼補資料。把停機起訖時間與缺口範圍交給他們。"}],"own":"dev","avoid":"不要手動重複執行匯入或多次重啟來「逼它補」——沒有搞清楚重複執行的防護前，可能造成重複資料。"}],"esc":"把停機起訖時間、缺口範圍與資料影響交給開發與資料負責人。","module":"services"}]},"ops":[{"id":"ops-bundle","when":[],"title":"收集故障資料包（交給開發之前先做）","use":"任何需要升級給開發、DBA 或其他人處理的故障。照做可以省下一輪「請提供 log」的來回。","steps":[{"t":"在伺服器的 PowerShell 執行下面整段。它會在桌面產生一個文字檔，內容有：時間、版本、健康檢查結果、服務狀態、狀態檔、最近的 log 與事件檢視器的錯誤。","c":"$out = Join-Path $env:USERPROFILE ('Desktop\\' + 'sample-app-diag-' + (Get-Date -Format yyyyMMdd-HHmmss) + '.txt')\n& {\n  '時間: ' + (Get-Date -Format o); '主機: ' + $env:COMPUTERNAME\n  '--- /health'; try { (Invoke-WebRequest 'https://{{host}}/sample-app/health' -UseBasicParsing -TimeoutSec 10).Content } catch { $_.Exception.Message }\n  '--- /version'; try { (Invoke-WebRequest 'https://{{host}}/sample-app/version' -UseBasicParsing -TimeoutSec 10).Content } catch { $_.Exception.Message }\n  '--- 服務 sample-app-worker'; Get-Service 'sample-app-worker' -ErrorAction SilentlyContinue | Format-List Name, Status, StartType\n  '--- 狀態檔'; Get-Content 'D:\\WebServices\\sample-app\\shared\\data\\worker-status.json' -ErrorAction SilentlyContinue\n  '--- log（每個檔案最後 200 行）'; Get-ChildItem 'D:\\WebServices\\sample-app\\shared\\logs\\*.log' -ErrorAction SilentlyContinue | ForEach-Object { '## ' + $_.Name; Get-Content $_.FullName -Tail 200 }\n  '--- 事件檢視器 Application 最近 20 筆錯誤'; Get-WinEvent -FilterHashtable @{LogName='Application'; Level=2} -MaxEvents 20 -ErrorAction SilentlyContinue | Format-List TimeCreated, ProviderName, Message\n} *>&1 | Out-File $out -Encoding utf8\n'已寫到 ' + $out + '（不含設定檔與密碼）'"},{"t":"把產生的檔案交給負責人。檔案不含設定檔與密碼，但 log 可能含帳號與 IP，只交給需要處理的人。"}],"risk":"低：只讀取，不修改任何東西。","verify":"桌面出現 sample-app-diag-日期時間.txt，打開看得到各段內容。"},{"id":"ops-restart-web","when":["web"],"title":"重啟網站（回收 AppPool）","use":"網站整個無回應、改了設定檔之後要讓它生效、或升級後網站程序沒有重新載入。","steps":[{"t":"找出本系統使用的 AppPool 名稱。","c":"Import-Module WebAdministration; Get-WebApplication | Where-Object { $_.path -eq '/sample-app' } | Select-Object path, applicationPool"},{"t":"回收該 AppPool（把上一步查到的名稱填進去）。","c":"Restart-WebAppPool -Name '<applicationPool 名稱>'"},{"t":"等約十秒，打開健康檢查確認。","c":"Invoke-WebRequest 'https://{{host}}/sample-app/health' -UseBasicParsing | Select-Object StatusCode, Content"}],"risk":"低：正在處理的請求會被中斷，使用者重新整理即可。不會影響資料與設定。若同一個 AppPool 還有別的系統，請先確認再回收。","verify":"健康檢查回 200；網站 log 出現新的啟動紀錄。"},{"id":"ops-restart-service","when":["services"],"title":"重啟背景服務","use":"服務卡住（log 很久沒有新紀錄）、改了設定檔要讓它生效、或升級後服務沒有切到新版。","steps":[{"t":"先收集故障資料包保留現場（見上一項），尤其是服務卡住的情形。"},{"t":"重啟服務。停止最多會等 30 秒讓程式收尾。","c":"Restart-Service '{{service}}'"},{"t":"確認服務是 Running，並看 log 最後幾行。","c":"Get-Service '{{service}}'; Get-Content 'D:\\WebServices\\sample-app\\shared\\logs\\worker.log' -Tail 20"}],"risk":"中：進行中的那一輪工作會被中斷。重複執行的防護：單一 Worker 程序，每輪以狀態檔記錄已處理的時間點。補跑機制：啟動時比對狀態檔的最後成功時間，超過一個週期就立即補跑。","verify":"狀態 Running；下一個週期結束後，狀態檔的最後成功時間更新。"},{"id":"ops-stop-service","when":["services"],"title":"暫停背景服務（下游維護、或避免寫入有問題的資料）","use":"下游系統要維護；或已確認服務在寫入錯誤的資料，需要先停下來。","steps":[{"t":"停止服務，並記下停止的時間。","c":"Stop-Service '{{service}}'; Get-Date -Format o"},{"t":"通知相關人員。把「為什麼停、什麼時候該恢復、誰負責恢復」寫在群組或交班紀錄。"},{"t":"恢復時啟動服務，再看一輪是否成功。","c":"Start-Service '{{service}}'"}],"risk":"中：停止期間不會有新資料。手動停止的服務不會自己恢復，必須有人記得啟動（主機重開機後會依啟動類型自動啟動）。補跑機制：啟動時比對狀態檔的最後成功時間，超過一個週期就立即補跑。","verify":"恢復後狀態檔的最後成功時間更新，下游看到新資料。"},{"id":"ops-rollback","when":["web","services"],"title":"回滾到上一個版本","use":"剛升級完就出現嚴重問題（網站打不開、服務起不來），且判斷是新版本造成的。","steps":[{"t":"先記下現況：目前版本、發生時間、錯誤現象。","c":"Invoke-WebRequest 'https://{{host}}/sample-app/version' -UseBasicParsing | Select-Object -ExpandProperty Content"},{"t":"確認這一版有沒有改資料庫，再決定能不能回滾：本版沒有資料庫變更（沒有資料庫），回滾不會碰到資料庫。"},{"t":"看有哪些版本可以回去，以及目前上線的是哪一個。","c":"Get-ChildItem 'D:\\WebServices\\sample-app\\releases' | Select-Object Name, LastWriteTime; (Get-Item 'D:\\WebServices\\sample-app\\current').Target"},{"t":"用部署助手的「回滾」功能，把本系統切回前一個版本。回滾只換程式，shared 底下的設定、log、資料都不動。"},{"t":"回滾後確認版本、健康檢查與服務狀態，並通知開發。","c":"Invoke-WebRequest 'https://{{host}}/sample-app/health' -UseBasicParsing | Select-Object StatusCode"}],"risk":"高：資料庫已經更新過的版本，舊程式不一定能用。部署時「先更新資料庫、再切換程式」，所以回滾前一定要看上面的 Migration 相容性。宣告為「需要還原計畫」時，不要自己回滾，先聯絡開發。","verify":"/version 回到前一版；健康檢查回 200；背景服務 Running，狀態檔時間更新。"}],"checklist":[{"group":"權限與進得去","items":[{"id":"c-rdp","t":"我可以遠端登入這台伺服器，並且能開啟 IIS 管理員與服務管理員（services.msc）"},{"id":"c-config","t":"我知道設定檔在哪裡（D:\\WebServices\\sample-app\\shared\\config\\.env），知道它含密碼，只有被授權的人能開"},{"id":"c-gitlab","t":"我可以取得這個系統的原始碼與 CHANGELOG（交給開發時需要版本號）"},{"id":"c-deploytool","t":"我知道怎麼打開部署助手，並且有權限對本系統做「回滾」"}]},{"group":"我看得懂系統","items":[{"id":"c-arch","t":"我看完「架構與流程圖」，說得出請求從使用者到資料庫經過哪些元件"},{"id":"c-dirs","t":"我知道程式、設定、log、資料各放在哪個資料夾，哪些不能手動改"},{"id":"c-flow-auth","t":"我看過登入流程，知道「AD 驗證成功」與「已被開通」是兩件事"},{"id":"c-flow-svc","t":"我看過背景服務的一輪工作，知道狀態檔的最後成功時間代表什麼"}]},{"group":"我會做日常與緊急操作","items":[{"id":"c-routine","t":"我實際跑過一次「日常巡檢」的每個指令，並且看得懂結果"},{"id":"c-restart","t":"我知道重啟網站與背景服務的步驟與風險（最好在非上線時段演練過一次）"},{"id":"c-bundle","t":"我跑過一次「收集故障資料包」，知道交給開發的資料長什麼樣子"},{"id":"c-rollback","t":"我讀過「回滾」的步驟，知道什麼情形不能自己回滾"}]},{"group":"我知道找誰","items":[{"id":"c-contacts","t":"「聯絡與升級路徑」的每一列都有人名與聯絡方式，我試著聯絡過至少一個窗口"},{"id":"c-manual-ver","t":"我確認這份手冊的版本與線上版本一致（不一致時請開發更新手冊）"}]}],"contacts":[{"id":"dev","role":"系統開發負責人","name":"待補","how":"待補","when":"程式錯誤、需要修改程式、故障資料包交給誰"},{"id":"biz","role":"業務窗口／使用者代表","name":"待補","how":"待補","when":"使用者回報影響範圍、業務規則的疑問"},{"id":"infra","role":"伺服器／IIS 管理者","name":"待補","how":"待補","when":"主機資源、IIS、網路與防火牆"},{"id":"ad","role":"AD 管理者／IT 服務台","name":"待補","how":"待補","when":"帳號鎖定、密碼重設、AD 連線、憑證"}],"codemap":[{"path":"app.py","doc":"進入點：python -m waitress --call app:create_app","defs":[],"lines":5},{"path":"sample_app/__init__.py","doc":"範例系統：符合《Python 程式與平台部署標準 v1.2》的最小網站。","defs":["PrefixMiddleware","create_app"],"lines":70},{"path":"sample_app/auth.py","doc":"登入：AD 帳密（LDAPS）與 Windows SSO 兩個入口，共用同一套 Session 與平台授權。","defs":["verify_ad","windows_account","require_csrf","me","login","sso","logout"],"lines":121},{"path":"sample_app/config.py","doc":"設定：位置由環境變數 APP_CONFIG_FILE 提供（正式環境為 shared\\config\\.env）。","defs":["log_dir","data_dir","check_production"],"lines":63},{"path":"sample_app/worker.py","doc":"背景服務（由 WinSW 管理的常駐程式）：python -m sample_app.worker","defs":["run_once","main"],"lines":55}],"changelog":[{"version":"1.0.0","date":"","items":["符合《Python 程式與平台部署標準 v1.2》的最小範例：網站（Flask + Waitress）與一個背景服務。"]}],"packages":{"flask":"3.1.3","ldap3":"2.9.1","waitress":"3.0.2"},"gaps":["AUTH_SSO_ENABLED 沒有說明（.env.example:9）：請在 content.json 的 config 補一句。","AD_DOMAIN 沒有說明（.env.example:15）：請在 content.json 的 config 補一句。"],"pending":[{"where":"聯絡與升級路徑 › 系統開發負責人","chapter":"聯絡與升級路徑"},{"where":"聯絡與升級路徑 › 業務窗口／使用者代表","chapter":"聯絡與升級路徑"},{"where":"聯絡與升級路徑 › 伺服器／IIS 管理者","chapter":"聯絡與升級路徑"},{"where":"聯絡與升級路徑 › AD 管理者／IT 服務台","chapter":"聯絡與升級路徑"}]}</script>
+<script>
+(function () {
+  'use strict';
+  const M = JSON.parse(document.getElementById('manual-data').textContent);
+  const $ = (s, r) => (r || document).querySelector(s);
+  const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+  const SVGNS = 'http://www.w3.org/2000/svg';
+  const OWN = M.meta.ownerLabels || {};
+  const SEV = { high: '影響全部使用者', mid: '影響部分功能', low: '個別使用者' };
+
+  /* ── 小工具 ── */
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem('handover:' + M.meta.application + ':' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem('handover:' + M.meta.application + ':' + k, JSON.stringify(v)); } catch (e) { /* 檔案模式下可能不允許 */ } }
+  };
+  function add(el, c) {
+    if (c == null || c === false) return;
+    if (Array.isArray(c)) { c.forEach(function (x) { add(el, x); }); return; }
+    el.appendChild(c.nodeType ? c : document.createTextNode(String(c)));
+  }
+  function h(tag, props) {
+    const el = document.createElement(tag);
+    if (props) Object.keys(props).forEach(function (k) {
+      const v = props[k];
+      if (v == null || v === false) return;
+      if (k === 'class') el.className = v;
+      else if (k === 'text') el.textContent = v;
+      else if (k.slice(0, 2) === 'on') el.addEventListener(k.slice(2), v);
+      else if (k === 'value' || k === 'checked' || k === 'disabled') el[k] = v;
+      else el.setAttribute(k, v === true ? '' : v);
+    });
+    for (let i = 2; i < arguments.length; i++) add(el, arguments[i]);
+    return el;
+  }
+  function s(tag, attrs) {
+    const el = document.createElementNS(SVGNS, tag);
+    if (attrs) Object.keys(attrs).forEach(function (k) { el.setAttribute(k, attrs[k]); });
+    for (let i = 2; i < arguments.length; i++) add(el, arguments[i]);
+    return el;
+  }
+  const byId = (list, id) => list.filter(function (x) { return x.id === id; })[0];
+
+  /* ── 變數（主機、服務）與富文字 ── */
+  const vars = { host: store.get('host', ''), service: store.get('service', '') };
+  if (!vars.service || M.meta.services.indexOf(vars.service) < 0) vars.service = M.meta.services[0] || '';
+  const PLACE = { host: '<主機>', service: '<服務名稱>' };
+  function varSpan(name) { return h('span', { class: 'var' + (vars[name] ? ' set' : ''), 'data-var': name, text: vars[name] || PLACE[name] }); }
+  function fillVars(str) { return String(str).replace(/\{\{host\}\}/g, vars.host || PLACE.host).replace(/\{\{service\}\}/g, vars.service || PLACE.service); }
+  function withVars(text) {
+    const f = document.createDocumentFragment();
+    String(text).split(/(\{\{(?:host|service)\}\})/).forEach(function (p) {
+      if (!p) return;
+      const m = p.match(/^\{\{(host|service)\}\}$/);
+      f.appendChild(m ? varSpan(m[1]) : document.createTextNode(p));
+    });
+    return f;
+  }
+  function rich(text) {
+    const f = document.createDocumentFragment();
+    if (text == null) return f;
+    String(text).split(/(`[^`]+`|\*\*[^*]+\*\*|\{\{(?:host|service)\}\}|待補)/).forEach(function (p) {
+      if (!p) return;
+      if (p.length > 2 && p[0] === '`') f.appendChild(h('code', null, withVars(p.slice(1, -1))));
+      else if (p.length > 4 && p.slice(0, 2) === '**') f.appendChild(h('strong', { text: p.slice(2, -2) }));
+      else if (p === '待補') f.appendChild(h('mark', { class: 'todo', text: '待補' }));
+      else f.appendChild(withVars(p));
+    });
+    return f;
+  }
+  const P = (text, cls) => h('p', { class: cls }, rich(text));
+  function refreshVars() {
+    $$('.var[data-var]').forEach(function (el) { const n = el.getAttribute('data-var'); el.textContent = vars[n] || PLACE[n]; el.classList.toggle('set', !!vars[n]); });
+  }
+  function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(function () { t.classList.remove('show'); }, 1600); }
+  function copyText(text, btn) {
+    const done = function () { toast('已複製'); if (btn) { btn.classList.add('done'); btn.textContent = '已複製'; setTimeout(function () { btn.classList.remove('done'); btn.textContent = '複製'; }, 1400); } };
+    if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(text).then(done, function () { legacy(); }); } else { legacy(); }
+    function legacy() {
+      const ta = h('textarea', { style: 'position:fixed;opacity:0' }); ta.value = text; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); done(); } catch (e) { toast('請手動選取複製'); }
+      ta.remove();
+    }
+  }
+  function cmdBlock(raw) {
+    if (!raw) return null;
+    const btn = h('button', { class: 'copy', type: 'button', 'aria-label': '複製指令', text: '複製', onclick: function () { copyText(fillVars(raw), btn); } });
+    return h('div', { class: 'cmdwrap' }, h('pre', { class: 'cmd' }, h('code', null, withVars(raw))), btn);
+  }
+  function stepList(steps) {
+    return h('ol', { class: 'plain' }, (steps || []).map(function (st) { return h('li', null, rich(st.t), cmdBlock(st.c)); }));
+  }
+  function ownerBadge(code) {
+    const c = (M.contacts || []).filter(function (x) { return x.id === code; })[0];
+    const name = c && c.name && c.name !== '待補' ? '：' + c.name : '';
+    return h('span', { class: 'own own-' + code, text: (OWN[code] || code) + name });
+  }
+  function sevTag(sev) { return h('span', { class: 'tag ' + (sev || 'low'), text: SEV[sev] || SEV.low }); }
+  function emblem(role, size) {
+    const el = s('svg', { viewBox: '0 0 48 48', width: size, height: size, 'aria-hidden': 'true' }, s('use', { href: '#em-' + role }));
+    return el;
+  }
+
+  /* ── 章節骨架 ── */
+  const CHAPTERS = [
+    ['ch-overview', '總覽', '系統做什麼、現在是哪一版，以及出事時先看哪三件事。'],
+    ['ch-arch', '架構與流程圖', '點任何一個元件，看它做什麼、怎麼確認正常、壞了長什麼樣。'],
+    ['ch-flow', '關鍵流程', '一個請求、一次登入、一輪背景工作、一次升級，每一步發生什麼事。'],
+    ['ch-dirs', '目錄與設定', '檔案放在哪、哪些不能手動改、設定項目與端點。'],
+    ['ch-routine', '日常巡檢', '每天或接手時花五分鐘確認系統是好的。'],
+    ['ch-ts', '疑難排除', '從症狀出發，逐項排除可能原因，直接看到處理方式與該找誰。'],
+    ['ch-ops', '緊急操作', '重啟、暫停、回滾、收集故障資料——每個動作的做法、風險與驗證。'],
+    ['ch-handover', '接手檢核與聯絡', '確認自己真的準備好了，以及升級時該找的人。'],
+    ['ch-code', '程式地圖與變更履歷', '需要更深入時才看：程式檔案各做什麼、這個系統改過什麼。']
+  ];
+  const pad = (n) => (n < 10 ? '0' : '') + n;
+  function chapter(i, body) {
+    const c = CHAPTERS[i];
+    return h('section', { class: 'chapter', id: c[0], 'aria-labelledby': c[0] + '-h' },
+      h('header', null, h('span', { class: 'num', text: pad(i + 1) }), h('h2', { id: c[0] + '-h', text: c[1] }), h('p', { class: 'lead', text: c[2] })), body);
+  }
+  function table(heads, rows, cls) {
+    return h('div', { class: 'tbl-wrap' }, h('table', { class: 'tbl ' + (cls || '') },
+      h('thead', null, h('tr', null, heads.map(function (x) { return h('th', { text: x }); }))),
+      h('tbody', null, rows)));
+  }
+
+  /* ── 01 總覽 ── */
+  function renderOverview() {
+    const o = M.overview;
+    const left = h('div', null,
+      h('p', { class: 'purpose' }, rich(o.purpose)),
+      h('dl', { class: 'dl' },
+        h('dt', { text: '給誰用' }), h('dd', null, rich(o.users)),
+        h('dt', { text: '停擺的影響' }), h('dd', null, rich(o.impact)),
+        h('dt', { text: '上游' }), h('dd', null, rich(o.upstream)),
+        h('dt', { text: '下游' }), h('dd', null, rich(o.downstream))),
+      (o.notes || []).length ? h('ul', null, o.notes.map(function (n) { return h('li', null, rich(n)); })) : null);
+    const right = h('div', null,
+      h('h3', { text: '出事先看這三件事' }),
+      M.quick.map(function (q, i) { return h('div', { class: 'step-q' }, h('span', { class: 'i', text: String(i + 1) }), h('div', null, h('strong', { text: q.t }), h('div', { class: 'why' }, rich(q.why)), cmdBlock(q.c))); }),
+      h('h3', { text: '系統資料' }),
+      h('dl', { class: 'dl' }, M.identity.map(function (r) { return [h('dt', { text: r[0] }), h('dd', null, rich(r[1]))]; })));
+    const kids = [];
+    if (M.pending.length) {
+      kids.push(h('div', { class: 'pending', role: 'alert' },
+        h('strong', { text: '還有 ' + M.pending.length + ' 處待補，接手前請先補齊' }),
+        h('div', { text: '標示「待補」的是無法從程式推得、必須由人填的資訊（用途、窗口、上下游…）。補在 content.json 後重新產生手冊。' }),
+        h('details', null, h('summary', { text: '看是哪些' }), h('ul', null, M.pending.map(function (p) { return h('li', { text: p.where }); })))));
+    }
+    kids.push(h('div', { class: 'spread' }, left, right));
+    return chapter(0, kids);
+  }
+
+  /* ── 02 架構圖 ── */
+  const diag = { sel: null, hl: null };
+  function fit(text, maxPx, fs) {
+    let w = 0, out = '';
+    for (const ch of String(text)) { const cw = ch.charCodeAt(0) > 255 ? fs : fs * 0.58; if (w + cw > maxPx) return out + '…'; w += cw; out += ch; }
+    return out;
+  }
+  function drawArch() {
+    const A = M.arch, N = A.nodes;
+    if (!N.length) return h('p', { class: 'diagram-note', style: 'padding:16px', text: '沒有偵測到可繪製的元件。請在 content.json 的 architecture.nodes 補上。' });
+    const NW = 200, NH = 68, COLW = 282, GY = 28, PX = 12, PB = 16;
+    const longEdges = A.edges.filter(function (e) { const a = N.filter(function (n) { return n.id === e.from; })[0], b = N.filter(function (n) { return n.id === e.to; })[0]; return a && b && Math.abs(a.layer - b.layer) > 1; }).length;
+    const LANE0 = 36, LANEGAP = 15, PT = longEdges ? LANE0 + LANEGAP * longEdges + 8 : 40;
+    const cols = Array.from(new Set(N.map(function (n) { return n.layer; }))).sort();
+    const colOf = {}; cols.forEach(function (l, i) { colOf[l] = i; });
+    const rows = {}; N.forEach(function (n) { const c = colOf[n.layer]; (rows[c] = rows[c] || []).push(n); });
+    const maxRows = Math.max.apply(null, Object.keys(rows).map(function (k) { return rows[k].length; }));
+    const W = PX * 2 + (cols.length - 1) * COLW + NW;
+    const bodyH = maxRows * NH + (maxRows - 1) * GY;
+    const H = PT + bodyH + PB;
+    const pos = {};
+    Object.keys(rows).forEach(function (c) {
+      const list = rows[c]; const total = list.length * NH + (list.length - 1) * GY; const y0 = PT + (bodyH - total) / 2;
+      list.forEach(function (n, r) { pos[n.id] = { x: PX + c * COLW, y: y0 + r * (NH + GY), col: +c }; });
+    });
+    const svg = s('svg', { class: 'arch', viewBox: '0 0 ' + W + ' ' + H, role: 'group', 'aria-label': '系統架構圖：點擊元件看詳情', style: 'max-width:' + Math.round(W * 1.08) + 'px;min-width:' + Math.min(W, 760) + 'px' });
+    cols.forEach(function (l, i) {
+      const lay = A.layers.filter(function (x) { return x.id === l; })[0];
+      svg.appendChild(s('text', { class: 'layer-label', x: PX + i * COLW, y: 18 }, lay ? lay.label : ''));
+      if (i > 0) svg.appendChild(s('line', { class: 'layer-rule', x1: PX + i * COLW - (COLW - NW) / 2, x2: PX + i * COLW - (COLW - NW) / 2, y1: 8, y2: H - 6 }));
+    });
+    // 同一側的連線錯開，避免疊在一起
+    const slot = {}; const count = {};
+    A.edges.forEach(function (e) {
+      const a = pos[e.from], b = pos[e.to]; if (!a || !b) return;
+      const sideA = a.col <= b.col ? 'R' : 'L', sideB = a.col <= b.col ? 'L' : 'R';
+      count[e.from + sideA] = (count[e.from + sideA] || 0) + 1; count[e.to + sideB] = (count[e.to + sideB] || 0) + 1;
+    });
+    const used = {}; let lane = 0;
+    const edgeEls = [], labelEls = [];
+    A.edges.forEach(function (e, idx) {
+      const a = pos[e.from], b = pos[e.to]; if (!a || !b) return;
+      const fwd = a.col <= b.col;
+      const sA = e.from + (fwd ? 'R' : 'L'), sB = e.to + (fwd ? 'L' : 'R');
+      const iA = used[sA] = (used[sA] || 0) + 1, iB = used[sB] = (used[sB] || 0) + 1;
+      const offA = (iA - (count[sA] + 1) / 2) * 12, offB = (iB - (count[sB] + 1) / 2) * 12;
+      let x1 = a.x + (fwd ? NW : 0), y1 = a.y + NH / 2 + offA, x2 = b.x + (fwd ? 0 : NW), y2 = b.y + NH / 2 + offB, d, lx, ly;
+      const dc = Math.abs(a.col - b.col);
+      if (dc === 0) {
+        x1 = a.x + NW / 2; x2 = b.x + NW / 2; y1 = a.y + (a.y < b.y ? NH : 0); y2 = b.y + (a.y < b.y ? 0 : NH);
+        d = 'M' + x1 + ' ' + y1 + ' L' + x2 + ' ' + y2; lx = x1 + 6; ly = (y1 + y2) / 2 + 3;
+      } else if (dc === 1) {
+        const dx = (x2 - x1) * 0.45;
+        d = 'M' + x1 + ' ' + y1 + ' C' + (x1 + dx) + ' ' + y1 + ',' + (x2 - dx) + ' ' + y2 + ',' + x2 + ' ' + y2; lx = (x1 + x2) / 2; ly = (y1 + y2) / 2 - 5;
+      } else {
+        const ly0 = LANE0 + (lane++) * LANEGAP; const g = fwd ? 14 : -14;
+        d = 'M' + x1 + ' ' + y1 + ' L' + (x1 + g) + ' ' + y1 + ' L' + (x1 + g) + ' ' + ly0 + ' L' + (x2 - g) + ' ' + ly0 + ' L' + (x2 - g) + ' ' + y2 + ' L' + x2 + ' ' + y2;
+        lx = (x1 + x2) / 2; ly = ly0 - 4;
+      }
+      const path = s('path', { class: 'edge' + (e.dash ? ' dash' : ''), d: d, 'marker-end': 'url(#arr)', 'data-from': e.from, 'data-to': e.to });
+      const lab = s('text', { class: 'edge-label', x: lx, y: ly, 'text-anchor': 'middle', 'data-from': e.from, 'data-to': e.to }, e.label);
+      edgeEls.push(path); labelEls.push(lab);
+    });
+    edgeEls.forEach(function (p) { svg.appendChild(p); });
+    labelEls.forEach(function (p) { svg.appendChild(p); });
+    N.forEach(function (n) {
+      const p = pos[n.id];
+      const g = s('g', { class: 'node role-' + n.role + (n.pending ? ' pend' : ''), 'data-id': n.id, 'data-role': n.role, tabindex: 0, role: 'button', 'aria-label': n.label + '：' + (n.sub || '') + '，按 Enter 看詳情', transform: 'translate(' + p.x + ' ' + p.y + ')' });
+      g.appendChild(s('rect', { class: 'card', width: NW, height: NH, rx: 10 }));
+      g.appendChild(s('rect', { class: 'plate', x: 10, y: 14, width: 40, height: 40, rx: 7 }));
+      const em = s('svg', { class: 'emblem', x: 12, y: 16, width: 36, height: 36, viewBox: '0 0 48 48' }, s('use', { href: '#em-' + n.role }));
+      g.appendChild(em);
+      g.appendChild(s('text', { class: 'nm', x: 60, y: 31 }, fit(n.label, NW - 70, 13)));
+      g.appendChild(s('text', { class: 'sb', x: 60, y: 48 }, fit(n.sub || '', NW - 70, 10.5)));
+      if (n.pending) g.appendChild(s('text', { class: 'pt', x: NW - 8, y: 15, 'text-anchor': 'end' }, '待補'));
+      g.addEventListener('click', function () { openNode(n.id); });
+      g.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openNode(n.id); } });
+      svg.appendChild(g);
+    });
+    return svg;
+  }
+  function paintDiagram() {
+    $$('.arch .node').forEach(function (g) {
+      const id = g.getAttribute('data-id'), role = g.getAttribute('data-role');
+      g.classList.toggle('sel', diag.sel === id);
+      const on = diag.hl && (diag.hl.roles.indexOf(role) >= 0);
+      g.classList.toggle('hl', !!on);
+      g.classList.toggle('dim', !!(diag.hl && !on && diag.sel !== id));
+    });
+    $$('.arch .edge, .arch .edge-label').forEach(function (e) {
+      const a = e.getAttribute('data-from'), b = e.getAttribute('data-to');
+      const hit = diag.hl && $$('.arch .node.hl').some(function (g) { const id = g.getAttribute('data-id'); return id === a || id === b; });
+      e.classList.toggle('dim', !!(diag.hl && !hit));
+    });
+  }
+  function setHighlight(entry) {
+    diag.hl = entry ? { id: entry.id, roles: entry.touch.concat(entry.touch.indexOf('external') >= 0 ? ['external'] : []) } : null;
+    const sel = $('#symsel'); if (sel) sel.value = entry ? entry.id : '';
+    const note = $('#symnote');
+    if (note) { note.textContent = ''; if (entry) { note.appendChild(document.createTextNode('圖上標紅的是「' + entry.title + '」可能牽涉的元件。')); note.appendChild(h('button', { class: 'btn small', type: 'button', text: '開啟排除精靈', onclick: function () { openTs(entry.id); scrollToCh('ch-ts'); } })); } }
+    paintDiagram();
+  }
+  function renderArch() {
+    const roles = M.arch.roles; const present = {}; M.arch.nodes.forEach(function (n) { present[n.role] = 1; });
+    const sel = h('select', { id: 'symsel', 'aria-label': '選一個症狀，在圖上標出相關元件', onchange: function () { setHighlight(byId(M.ts.entries, this.value) || null); } },
+      h('option', { value: '', text: '— 選一個症狀，在圖上標出相關元件 —' }),
+      M.ts.entries.map(function (e) { return h('option', { value: e.id, text: e.title }); }));
+    const bar = h('div', { class: 'diagram-bar' }, h('label', { for: 'symsel', text: '症狀對照：' }), sel,
+      h('button', { class: 'btn small', type: 'button', text: '清除標示', onclick: function () { setHighlight(null); } }));
+    const legend = h('div', { class: 'legend' }, Object.keys(present).map(function (r) {
+      return h('span', { class: 'role-' + r }, h('span', { class: 'emblem' }, emblem(r, 20)), roles[r] || r);
+    }));
+    const wrap = h('div', { class: 'diagram-scroll' }, drawArch());
+    return chapter(1, [bar, wrap, legend, h('p', { class: 'diagram-note', id: 'symnote' }),
+      h('p', { class: 'diagram-note', text: '實線是日常資料流向，虛線是只在特定情況使用的路徑。紅色虛線框的元件是「待補」：需要人補上業務資訊。' })]);
+  }
+  function openNode(id) {
+    const n = byId(M.arch.nodes, id); if (!n) return;
+    diag.sel = id; paintDiagram();
+    const d = $('#drawer');
+    d.textContent = '';
+    d.appendChild(h('div', { class: 'drawer-head role-' + n.role },
+      h('span', { class: 'emblem' }, emblem(n.role, 44)),
+      h('div', null, h('h3', { text: n.label }), h('div', { class: 'sub', text: (M.arch.roles[n.role] || n.role) + (n.sub ? ' · ' + n.sub : '') })),
+      h('button', { class: 'btn small', type: 'button', text: '關閉', onclick: closeDrawer })));
+    const rel = (n.ts || []).map(function (tid) { return byId(M.ts.entries, tid); }).filter(Boolean);
+    d.appendChild(h('div', { class: 'drawer-body' },
+      P(n.desc),
+      h('h5', { text: '怎麼確認它正常' }), h('ul', null, (n.ok || []).map(function (x) { return h('li', null, rich(x)); })),
+      h('h5', { text: '壞了會看到什麼' }), h('ul', null, (n.bad || []).map(function (x) { return h('li', null, rich(x)); })),
+      (n.where || []).length ? [h('h5', { text: '位置與設定' }), h('dl', { class: 'dl', style: 'grid-template-columns:80px 1fr;font-size:13.5px' }, n.where.map(function (w) { return [h('dt', { text: w.k }), h('dd', null, rich(w.v))]; }))] : null,
+      rel.length ? [h('h5', { text: '相關的疑難排除（' + rel.length + '）' }), rel.map(function (e) { return h('button', { class: 'ts-link', type: 'button', text: e.title, onclick: function () { closeDrawer(); openTs(e.id); scrollToCh('ch-ts'); } }); })] : null));
+    d.classList.add('open'); d.setAttribute('aria-hidden', 'false');
+  }
+  function closeDrawer() { const d = $('#drawer'); d.classList.remove('open'); d.setAttribute('aria-hidden', 'true'); diag.sel = null; paintDiagram(); }
+
+  /* ── 03 流程 ── */
+  let flowSel = M.flows.length ? M.flows[0].id : null;
+  function nodeChip(id) {
+    const n = byId(M.arch.nodes, id); if (!n) return null;
+    return h('button', { class: 'chip role-' + n.role, type: 'button', title: '看這個元件的詳情', onclick: function () { openNode(id); } }, h('span', { class: 'emblem' }, emblem(n.role, 16)), n.label);
+  }
+  function renderFlow() {
+    const tabs = h('div', { class: 'tabs', role: 'tablist' }, M.flows.map(function (f) {
+      return h('button', { class: 'tab', role: 'tab', type: 'button', 'aria-selected': String(f.id === flowSel), text: f.title, onclick: function () { flowSel = f.id; redraw('ch-flow'); } });
+    }));
+    const f = byId(M.flows, flowSel) || M.flows[0];
+    const body = f ? [P(f.summary, 'diagram-note'), h('ol', { class: 'steps' }, f.steps.map(function (st) {
+      const a = nodeChip(st.from), b = nodeChip(st.to);
+      return h('li', { id: 'flow-' + f.id }, h('div', null,
+        (a || b) ? h('div', { class: 'route' }, a, (a && b && st.from !== st.to) ? h('span', { class: 'arrow', text: '→' }) : null, (st.from !== st.to) ? b : null) : null,
+        P(st.t)));
+    }))] : [P('這個系統沒有可顯示的流程。')];
+    return chapter(2, [tabs, body]);
+  }
+
+  /* ── 04 目錄與設定 ── */
+  function renderDirs() {
+    const dirs = table(['路徑', '放什麼', '誰寫入'], M.dirs.map(function (d) { return h('tr', null, h('td', { class: 'k' }, h('code', { text: d.path })), h('td', null, rich(d.meaning)), h('td', { text: d.rw })); }));
+    const filter = h('input', { type: 'search', placeholder: '篩選設定項目…', 'aria-label': '篩選設定項目', style: 'margin:0 0 8px;padding:5px 10px;border:1px solid var(--border-strong);border-radius:var(--radius-sm);background:var(--bg-surface);color:var(--text-primary);font:inherit;font-size:14px;width:260px', oninput: function () {
+      const q = this.value.trim().toLowerCase(); $$('#cfgBody tr').forEach(function (tr) { tr.hidden = q && tr.textContent.toLowerCase().indexOf(q) < 0; });
+    } });
+    const cfgTable = M.config.length ? h('div', null, filter, (function () { const t = table(['項目', '說明', '改了要重啟？', '預設'], M.config.map(function (c) {
+      return h('tr', { id: 'cfg-' + c.key }, h('td', { class: 'k' }, c.key, c.secret ? h('div', null, h('span', { class: 'own own-dba', text: '機密' })) : null), h('td', null, rich(c.desc)), h('td', { text: c.restart }), h('td', { class: 'k' }, c.secret ? '（不顯示）' : (c.default || '—')));
+    })); $('tbody', t).id = 'cfgBody'; return t; })()) : P('專案沒有 .env.example，設定項目表是空的。', 'diagram-note');
+    const inj = table(['環境變數', '部署助手注入的值'], M.injected.map(function (i) { return h('tr', null, h('td', { class: 'k', text: i.key }), h('td', null, rich(i.desc))); }));
+    const eps = M.endpoints.length ? table(['方法', '路徑', '做什麼', '登入', '來源'], M.endpoints.map(function (e, i) {
+      return h('tr', { id: 'ep-' + i }, h('td', { class: 'k', text: e.method }), h('td', { class: 'k', text: e.path }), h('td', null, rich(e.desc || '')), h('td', { text: e.auth || '' }), h('td', { class: 'k', style: 'color:var(--text-muted);font-size:12px', text: e.source || '' }));
+    })) : P('沒有掃到網站端點。', 'diagram-note');
+    return chapter(3, [h('h3', { text: '資料夾' }), dirs, h('h3', { text: '設定項目（.env）' }), P('設定檔位置見上表。含密碼，只有被授權的人可以開啟；本手冊不顯示任何機密值。', 'diagram-note'), cfgTable,
+      h('h3', { text: '部署助手注入的環境變數' }), P('這些由部署助手在正式環境提供，不寫在 .env 裡；程式讀它們來決定檔案放哪。', 'diagram-note'), inj,
+      h('h3', { text: '網站端點' }), eps]);
+  }
+
+  /* ── 05 日常巡檢 ── */
+  function renderRoutine() {
+    return chapter(4, M.routine.map(function (r) {
+      return h('div', { class: 'rt', id: 'routine-' + r.id }, h('input', { type: 'checkbox', 'aria-label': r.title }),
+        h('div', null, h('strong', { text: r.title }), cmdBlock(r.cmd), h('div', { class: 'exp' }, h('b', { text: '預期' }), rich(r.expect))));
+    }));
+  }
+
+  /* ── 06 疑難排除 ── */
+  const ts = { id: null, mode: 'first', i: 0, mod: 'all' };
+  function renderTs() {
+    const chips = h('div', { class: 'ts-chips', role: 'group', 'aria-label': '依模組篩選' }, [{ id: 'all', label: '全部（' + M.ts.entries.length + '）' }].concat(M.ts.modules).map(function (m) {
+      return h('button', { class: 'chip', type: 'button', 'aria-pressed': String(ts.mod === m.id), text: m.label, onclick: function () { ts.mod = m.id; redraw('ch-ts'); } });
+    }));
+    const list = h('div', { class: 'ts-list' }, chips);
+    M.ts.modules.forEach(function (m) {
+      if (ts.mod !== 'all' && ts.mod !== m.id) return;
+      const es = M.ts.entries.filter(function (e) { return e.module === m.id; }); if (!es.length) return;
+      list.appendChild(h('div', { class: 'ts-group', text: m.label }));
+      es.forEach(function (e) { list.appendChild(h('button', { class: 'ts-item', type: 'button', id: 'tsi-' + e.id, 'aria-current': String(ts.id === e.id), onclick: function () { openTs(e.id); } }, e.title, h('div', null, sevTag(e.sev)))); });
+    });
+    const printAll = h('div', { class: 'print-only' }, M.ts.entries.map(staticEntry));
+    return chapter(5, [h('div', { class: 'ts' }, list, h('div', { class: 'wiz', id: 'wiz', 'aria-live': 'polite' }, wizBody())), printAll]);
+  }
+  function openTs(id) { ts.id = id; ts.mode = 'first'; ts.i = 0; redraw('ch-ts'); const e = byId(M.ts.entries, id); setHighlight(e); }
+  function wizBody() {
+    const e = byId(M.ts.entries, ts.id);
+    if (!e) return h('div', { class: 'wiz-empty' }, '從左邊選一個最像的症狀，或用上方搜尋貼上錯誤訊息。', h('br'), '精靈會一項一項帶你排除可能原因。');
+    const head = [h('h4', { text: e.title }), h('div', { class: 'meta' }, sevTag(e.sev), h('span', { text: '牽涉：' + (e.touch.map(function (r) { return M.arch.roles[r] || r; }).join('、') || '—') }),
+      h('button', { class: 'btn small', type: 'button', text: '在圖上看', onclick: function () { setHighlight(e); scrollToCh('ch-arch'); } })), P(e.symptom, 'symptom')];
+    const n = e.causes.length;
+    const prog = h('div', { class: 'prog', 'aria-hidden': 'true' }, [h('i', { class: ts.mode === 'first' ? 'cur' : 'done' })].concat(e.causes.map(function (c, k) { return h('i', { class: ts.mode === 'cause' && ts.i === k ? 'cur' : (ts.mode === 'cause' && ts.i > k) || ts.mode === 'end' || (ts.mode === 'fix' && ts.i >= k) ? 'done' : '' }); })));
+    if (ts.mode === 'first') {
+      return [prog, head, h('div', { class: 'sec', text: '先確認（不用修改任何東西）' }), stepList(e.first),
+        h('div', { class: 'acts' }, h('button', { class: 'btn primary', type: 'button', text: n ? '開始逐項排除（共 ' + n + ' 個可能原因）' : '看升級方式', onclick: function () { ts.mode = n ? 'cause' : 'end'; ts.i = 0; redraw('ch-ts', true); } }))];
+    }
+    if (ts.mode === 'cause') {
+      const c = e.causes[ts.i];
+      return [prog, head, h('div', { class: 'sec' }, h('span', { class: 'cause-no', text: '可能原因 ' + (ts.i + 1) + ' / ' + n }), '　出現機率：' + (c.p || '—')),
+        h('h4', { text: c.t, style: 'font-size:17px' }),
+        c.sig ? [h('div', { class: 'sec', text: '會看到的跡象' }), P(c.sig)] : null,
+        c.chk ? [h('div', { class: 'sec', text: '怎麼確認是不是它' }), P(c.chk.t), cmdBlock(c.chk.c)] : null,
+        h('div', { class: 'acts' },
+          h('button', { class: 'btn primary', type: 'button', text: '符合，看處理方式', onclick: function () { ts.mode = 'fix'; redraw('ch-ts', true); } }),
+          h('button', { class: 'btn', type: 'button', text: ts.i + 1 < n ? '不符合，下一個' : '都不符合', onclick: function () { if (ts.i + 1 < n) ts.i++; else ts.mode = 'end'; redraw('ch-ts', true); } }),
+          h('button', { class: 'btn small', type: 'button', text: ts.i > 0 ? '回上一個' : '回「先確認」', onclick: function () { if (ts.i > 0) ts.i--; else ts.mode = 'first'; redraw('ch-ts', true); } }))];
+    }
+    if (ts.mode === 'fix') {
+      const c = e.causes[ts.i];
+      return [prog, head, h('div', { class: 'sec', text: '原因' }), h('h4', { text: c.t, style: 'font-size:17px' }),
+        h('div', { class: 'meta' }, '誰處理：', ownerBadge(c.own || 'dev')),
+        h('div', { class: 'sec', text: '處理方式' }), stepList(c.fix),
+        c.avoid ? h('div', { class: 'callout avoid' }, h('b', { class: 'lbl', text: '不要這樣做' }), rich(c.avoid)) : null,
+        c.verify ? h('div', { class: 'callout ok' }, h('b', { class: 'lbl', text: '怎麼確認好了' }), rich(c.verify)) : null,
+        h('div', { class: 'acts' },
+          c.ref && byId(M.ops, c.ref) ? h('button', { class: 'btn', type: 'button', text: '看緊急操作：' + byId(M.ops, c.ref).title, onclick: function () { openOp(c.ref); } }) : null,
+          h('button', { class: 'btn small', type: 'button', text: '其實不是這個，回去繼續排除', onclick: function () { ts.mode = 'cause'; if (ts.i + 1 < n) ts.i++; else ts.mode = 'end'; redraw('ch-ts', true); } }),
+          h('button', { class: 'btn small', type: 'button', text: '處理完仍未恢復 → 升級', onclick: function () { ts.mode = 'end'; redraw('ch-ts', true); } }))];
+    }
+    const owners = Array.from(new Set(e.causes.map(function (c) { return c.own; }).filter(function (x) { return x && x !== 'self'; })));
+    const ops = byId(M.ops, 'ops-bundle');
+    return [prog, head, h('div', { class: 'callout risk' }, h('b', { class: 'lbl', text: '需要升級' }), rich(e.esc || '上面都不符合：先收集故障資料包，再聯絡開發。')),
+      ops ? [h('div', { class: 'sec', text: '先收集故障資料包' }), stepList(ops.steps.slice(0, 1))] : null,
+      owners.length ? [h('div', { class: 'sec', text: '可能要找的人' }), owners.map(function (o) {
+        const c = (M.contacts || []).filter(function (x) { return x.id === o; })[0];
+        return h('div', { class: 'contact-line' }, ownerBadge(o), c ? [h('span', null, rich(c.role)), h('span', null, rich(c.how))] : null);
+      })] : null,
+      h('div', { class: 'acts' }, h('button', { class: 'btn', type: 'button', text: '從頭再看一次', onclick: function () { ts.mode = 'first'; ts.i = 0; redraw('ch-ts', true); } }))];
+  }
+  function staticEntry(e) {
+    return h('div', { style: 'margin:18px 0;break-inside:avoid' }, h('h3', { text: e.title }), P(e.symptom), h('div', { class: 'sec', text: '先確認' }), stepList(e.first),
+      e.causes.map(function (c, k) { return h('div', null, h('strong', { text: (k + 1) + '. ' + c.t + '（' + (OWN[c.own] || c.own) + '）' }), P(c.sig), stepList(c.fix), c.avoid ? P('不要：' + c.avoid) : null); }),
+      P('升級：' + (e.esc || '')));
+  }
+
+  /* ── 07 緊急操作 ── */
+  function renderOps() {
+    return chapter(6, M.ops.map(function (o) {
+      return h('details', { class: 'op', id: 'ops-' + o.id }, h('summary', null, o.title),
+        h('div', { class: 'body' }, h('div', { class: 'use' }, h('strong', { text: '什麼時候用：' }), rich(o.use)), stepList(o.steps),
+          h('div', { class: 'callout risk' }, h('b', { class: 'lbl', text: '風險' }), rich(o.risk)),
+          h('div', { class: 'callout ok' }, h('b', { class: 'lbl', text: '怎麼確認成功' }), rich(o.verify))));
+    }));
+  }
+  function openOp(id) { scrollToCh('ch-ops'); const d = document.getElementById('ops-' + id); if (d) { d.open = true; setTimeout(function () { d.scrollIntoView({ block: 'start' }); }, 50); } }
+
+  /* ── 08 檢核與聯絡 ── */
+  const checked = store.get('checks', {});
+  function renderHandover() {
+    const total = M.checklist.reduce(function (n, g) { return n + g.items.length; }, 0);
+    const prog = h('p', { class: 'diagram-note', id: 'ckProg' });
+    const groups = M.checklist.map(function (g) {
+      return h('div', null, h('h3', { text: g.group }), g.items.map(function (it) {
+        return h('label', { class: 'rt', style: 'cursor:pointer' }, h('input', { type: 'checkbox', checked: !!checked[it.id], onchange: function () { checked[it.id] = this.checked; store.set('checks', checked); updProg(); } }), h('span', null, rich(it.t)));
+      }));
+    });
+    function updProg() { const n = M.checklist.reduce(function (a, g) { return a + g.items.filter(function (i) { return checked[i.id]; }).length; }, 0); const el = $('#ckProg'); if (el) el.textContent = '已完成 ' + n + ' / ' + total + '（勾選狀態只存在你這台電腦的瀏覽器）'; }
+    setTimeout(updProg, 0);
+    const contacts = table(['角色', '姓名', '聯絡方式', '什麼情形找他'], M.contacts.map(function (c) { return h('tr', null, h('td', null, h('strong', { text: c.role })), h('td', null, rich(c.name)), h('td', null, rich(c.how)), h('td', null, rich(c.when))); }));
+    return chapter(7, [prog, groups, h('h3', { text: '聯絡與升級路徑' }),
+      P('順序：先照「疑難排除」自行處理標示為「自行處理」的項目 → 處理不了就執行「收集故障資料包」→ 依下表找人，把資料包一起交給他。'), contacts]);
+  }
+
+  /* ── 09 程式地圖 ── */
+  function renderCode() {
+    const cm = M.codemap.length ? table(['檔案', '做什麼', '主要項目', '行數'], M.codemap.map(function (c) { return h('tr', null, h('td', { class: 'k', text: c.path }), h('td', null, rich(c.doc || '')), h('td', { class: 'k', style: 'font-size:12px', text: (c.defs || []).join('、') }), h('td', { class: 'k', text: String(c.lines) })); })) : P('沒有掃到 Python 程式。', 'diagram-note');
+    const pk = Object.keys(M.packages || {}).map(function (k) { return k + ' ' + M.packages[k]; });
+    const cl = M.changelog.length ? M.changelog.map(function (v) { return h('div', null, h('strong', { class: 'mono', text: 'v' + v.version }), v.date ? h('span', { class: 'diagram-note', text: '　' + v.date }) : null, h('ul', null, v.items.map(function (i) { return h('li', null, rich(i)); }))); }) : P('專案沒有 CHANGELOG.md。', 'diagram-note');
+    return chapter(8, [h('h3', { text: '程式檔案' }), P('由程式自動掃描，說明取自各檔案開頭的說明文字。修改程式不是接手的必要條件；需要時把這張表與故障資料包一起交給開發。', 'diagram-note'), cm,
+      pk.length ? [h('h3', { text: '關鍵套件' }), P(pk.join('　·　'), 'mono')] : null, h('h3', { text: '變更履歷（CHANGELOG）' }), cl]);
+  }
+
+  /* ── 組裝 ── */
+  const renderers = { 'ch-overview': renderOverview, 'ch-arch': renderArch, 'ch-flow': renderFlow, 'ch-dirs': renderDirs, 'ch-routine': renderRoutine, 'ch-ts': renderTs, 'ch-ops': renderOps, 'ch-handover': renderHandover, 'ch-code': renderCode };
+  function redraw(id, keepScroll) {
+    const old = document.getElementById(id); if (!old) return;
+    const y = window.scrollY; const fresh = renderers[id]();
+    old.replaceWith(fresh); paintDiagram(); observe();
+    if (keepScroll) window.scrollTo(0, y);
+  }
+  function scrollToCh(id) { const el = document.getElementById(id); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  let spyBusy = false;
+  function spy() {
+    spyBusy = false;
+    const chs = $$('.chapter'); let cur = chs.length ? chs[0].id : '';
+    chs.forEach(function (c) { if (c.getBoundingClientRect().top <= 150) cur = c.id; });
+    $$('.toc a').forEach(function (a) { a.classList.toggle('on', a.getAttribute('href') === '#' + cur); });
+  }
+  function observe() { spy(); }
+  window.addEventListener('scroll', function () { if (!spyBusy) { spyBusy = true; requestAnimationFrame(spy); } }, { passive: true });
+
+  /* ── 搜尋 ── */
+  function buildIndex() {
+    const idx = [];
+    M.arch.nodes.forEach(function (n) { idx.push({ type: 'node', id: n.id, label: '元件', title: n.label, text: n.label + ' ' + (n.sub || '') + ' ' + n.desc }); });
+    M.ts.entries.forEach(function (e) { idx.push({ type: 'ts', id: e.id, label: '疑難排除', title: e.title, text: e.title + ' ' + e.symptom + ' ' + (e.kw || []).join(' ') + ' ' + e.causes.map(function (c) { return c.t + ' ' + (c.sig || ''); }).join(' ') }); });
+    M.config.forEach(function (c) { idx.push({ type: 'config', id: c.key, label: '設定', title: c.key, text: c.key + ' ' + c.desc }); });
+    M.endpoints.forEach(function (e, i) { idx.push({ type: 'ep', id: String(i), label: '端點', title: e.method + ' ' + e.path, text: e.method + ' ' + e.path + ' ' + (e.desc || '') }); });
+    M.ops.forEach(function (o) { idx.push({ type: 'op', id: o.id, label: '緊急操作', title: o.title, text: o.title + ' ' + o.use }); });
+    M.routine.forEach(function (r) { idx.push({ type: 'routine', id: r.id, label: '巡檢', title: r.title, text: r.title + ' ' + r.expect }); });
+    M.flows.forEach(function (f) { idx.push({ type: 'flow', id: f.id, label: '流程', title: f.title, text: f.title + ' ' + f.summary + ' ' + f.steps.map(function (x) { return x.t; }).join(' ') }); });
+    return idx;
+  }
+  const INDEX = buildIndex();
+  function search(q) {
+    const words = q.toLowerCase().split(/\s+/).filter(Boolean); if (!words.length) return [];
+    return INDEX.map(function (it) {
+      const t = it.text.toLowerCase(), ti = it.title.toLowerCase(); let score = 0;
+      for (const w of words) { if (t.indexOf(w) < 0) return null; score += ti.indexOf(w) >= 0 ? 3 : 1; }
+      return { it: it, score: score };
+    }).filter(Boolean).sort(function (a, b) { return b.score - a.score; }).slice(0, 12).map(function (x) { return x.it; });
+  }
+  function go(it) {
+    $('#results').hidden = true;
+    if (it.type === 'node') { scrollToCh('ch-arch'); openNode(it.id); }
+    else if (it.type === 'ts') { openTs(it.id); scrollToCh('ch-ts'); }
+    else if (it.type === 'op') openOp(it.id);
+    else if (it.type === 'flow') { flowSel = it.id; redraw('ch-flow'); scrollToCh('ch-flow'); }
+    else { const el = document.getElementById(it.type === 'config' ? 'cfg-' + it.id : it.type === 'ep' ? 'ep-' + it.id : 'routine-' + it.id); if (el) { el.scrollIntoView({ block: 'center' }); el.classList.add('flash'); setTimeout(function () { el.classList.remove('flash'); }, 1800); } }
+  }
+  function showResults() {
+    const box = $('#results'), q = $('#q').value.trim(); box.textContent = '';
+    if (!q) { box.hidden = true; return; }
+    const res = search(q);
+    if (!res.length) box.appendChild(h('div', { class: 'res-empty', text: '沒有符合「' + q + '」的內容。試試錯誤訊息裡的關鍵字，例如 403、502、lastSuccess。' }));
+    res.forEach(function (it) { box.appendChild(h('button', { class: 'res', type: 'button', onclick: function () { go(it); } }, h('span', { class: 'res-type', text: it.label }), h('span', { class: 'res-title', text: it.title }))); });
+    box.hidden = false;
+  }
+
+  /* ── 頁首 ── */
+  function setupMast() {
+    $('#mName').textContent = M.meta.displayName;
+    $('#mVer').textContent = M.meta.version ? 'v' + M.meta.version : '版本待補';
+    document.title = M.meta.displayName + ' 接手手冊';
+    const v = $('#vars');
+    v.appendChild(h('label', null, '主機名稱', h('input', { type: 'text', value: vars.host, placeholder: '例如 appserver01', 'aria-label': '主機名稱（會代入所有指令）', oninput: function () { vars.host = this.value.trim(); store.set('host', vars.host); refreshVars(); } })));
+    if (M.meta.services.length > 1) v.appendChild(h('label', null, '背景服務', h('select', { 'aria-label': '指令中的背景服務', onchange: function () { vars.service = this.value; store.set('service', vars.service); refreshVars(); } }, M.meta.services.map(function (x) { return h('option', { value: x, text: x, selected: x === vars.service }); }))));
+    if (M.meta.sample) { const st = $('#sampleStrip'); st.hidden = false; st.textContent = M.meta.sampleNote || '這是範例手冊，用來展示格式與互動。'; }
+    const theme = store.get('theme', matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    applyTheme(theme);
+    $('#btnTheme').addEventListener('click', function () { applyTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'); });
+    $('#btnPrint').addEventListener('click', function () { document.querySelectorAll('details.op').forEach(function (d) { d.open = true; }); window.print(); });
+    const q = $('#q');
+    q.addEventListener('input', showResults);
+    q.addEventListener('focus', showResults);
+    q.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') { $('#results').hidden = true; q.blur(); } if (ev.key === 'Enter') { const r = search(q.value.trim())[0]; if (r) go(r); } });
+    document.addEventListener('click', function (ev) { if (!ev.target.closest('.search')) $('#results').hidden = true; });
+    document.addEventListener('keydown', function (ev) {
+      if (ev.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { ev.preventDefault(); q.focus(); q.select(); }
+      if (ev.key === 'Escape') closeDrawer();
+    });
+  }
+  function applyTheme(t) { document.documentElement.setAttribute('data-theme', t); $('#btnTheme').textContent = t === 'dark' ? '淺色' : '深色'; store.set('theme', t); }
+
+  function boot() {
+    setupMast();
+    const toc = $('#toc');
+    toc.appendChild(h('ol', null, CHAPTERS.map(function (c, i) { return h('li', null, h('a', { href: '#' + c[0] }, h('span', { class: 'n', text: pad(i + 1) }), c[1])); })));
+    toc.appendChild(h('div', { class: 'toc-foot' }, '對應版本 ', h('span', { class: 'mono', text: M.meta.version ? 'v' + M.meta.version : '—' }), h('br'), '產生於 ', h('span', { class: 'mono', text: (M.meta.builtAt || '').slice(0, 10) }),
+      M.pending.length ? [h('br'), h('mark', { class: 'todo', text: '待補 ' + M.pending.length + ' 處' })] : null));
+    const main = $('#main');
+    CHAPTERS.forEach(function (c) { main.appendChild(renderers[c[0]]()); });
+    main.appendChild(h('div', { class: 'foot' }, '這份手冊由專案的宣告檔與程式掃描自動帶出事實（每項都可回頭驗證），再加上人補充的業務資訊。手冊與線上版本不一致時，請開發重新產生。事實擷取時間：' + (M.meta.factsAt || '—')));
+    paintDiagram(); observe();
+  }
+  boot();
+})();
+</script>
+</body>
+</html>

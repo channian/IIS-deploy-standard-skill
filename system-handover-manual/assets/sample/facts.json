@@ -1,0 +1,304 @@
+{
+  "schema": 1,
+  "generatedAt": "2026-12-17T03:15:02+00:00",
+  "project": {
+    "folder": "sample-app"
+  },
+  "application": "sample-app",
+  "displayName": "範例系統",
+  "version": "1.0.0",
+  "standard": "1.2",
+  "python": "3.12",
+  "type": "web+services",
+  "web": {
+    "framework": "wsgi",
+    "entry": "app:create_app",
+    "factory": true,
+    "health": "/health",
+    "version": "/version",
+    "probePage": "/"
+  },
+  "auth": {
+    "ad": true,
+    "sso": true,
+    "employeeLookup": false,
+    "meEndpoint": "/api/auth/me",
+    "loginEndpoint": "/api/auth/login",
+    "logoutEndpoint": "/api/auth/logout",
+    "ssoEndpoint": "/auth/sso",
+    "rbac": "平台以 PLATFORM_USERS 設定（正式系統應為資料表）記錄已開通帳號與角色；AD 驗證成功但未開通者一律回 403。"
+  },
+  "services": [
+    {
+      "id": "sample-app-worker",
+      "kind": "venv",
+      "args": [
+        "-m",
+        "sample_app.worker"
+      ],
+      "scheduled": true,
+      "restart": "on-failure",
+      "stopTimeoutSeconds": 30,
+      "lastSuccess": "file:${APP_DATA_DIR}/worker-status.json",
+      "dedup": "單一 Worker 程序，每輪以狀態檔記錄已處理的時間點",
+      "catchUp": "啟動時比對狀態檔的最後成功時間，超過一個週期就立即補跑",
+      "module": "sample_app/worker.py",
+      "logs": [
+        "worker.log"
+      ]
+    }
+  ],
+  "database": null,
+  "migrations": {
+    "args": [],
+    "compatibility": "none",
+    "notes": "沒有資料庫"
+  },
+  "exceptions": [],
+  "env": [
+    {
+      "key": "APP_ENV",
+      "default": "development",
+      "desc": "Copy to shared\\config\\.env on the server (APP_CONFIG_FILE points at it). production: refuses to start unless AUTH_MODE=ad and SECRET_KEY is set.",
+      "secret": false,
+      "commented": false,
+      "source": ".env.example:3"
+    },
+    {
+      "key": "SECRET_KEY",
+      "default": "",
+      "desc": "python -c \"import secrets; print(secrets.token_hex(32))\"",
+      "secret": true,
+      "commented": false,
+      "source": ".env.example:5"
+    },
+    {
+      "key": "AUTH_MODE",
+      "default": "mock",
+      "desc": "off / mock / ad. Production must be ad.",
+      "secret": false,
+      "commented": false,
+      "source": ".env.example:8"
+    },
+    {
+      "key": "AUTH_SSO_ENABLED",
+      "default": "false",
+      "desc": "",
+      "secret": false,
+      "commented": false,
+      "source": ".env.example:9"
+    },
+    {
+      "key": "SESSION_COOKIE_SECURE",
+      "default": "false",
+      "desc": "true when the site is served over HTTPS (production).",
+      "secret": false,
+      "commented": false,
+      "source": ".env.example:11"
+    },
+    {
+      "key": "AD_SERVER",
+      "default": "ldaps://<AD host FQDN>:636",
+      "desc": "ldap://<NetBIOS or DC host>, or ldaps://<AD host FQDN>:636",
+      "secret": false,
+      "commented": false,
+      "source": ".env.example:14"
+    },
+    {
+      "key": "AD_DOMAIN",
+      "default": "<NetBIOS domain>",
+      "desc": "",
+      "secret": false,
+      "commented": false,
+      "source": ".env.example:15"
+    },
+    {
+      "key": "AD_CA_FILE",
+      "default": "",
+      "desc": "Optional: CA certificate file. When set together with ldaps://, the server certificate is verified.",
+      "secret": false,
+      "commented": false,
+      "source": ".env.example:17"
+    },
+    {
+      "key": "PLATFORM_USERS",
+      "default": "",
+      "desc": "Accounts allowed to use the platform: account=role, comma separated.",
+      "secret": false,
+      "commented": false,
+      "source": ".env.example:20"
+    }
+  ],
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/",
+      "func": "home",
+      "doc": "",
+      "guard": "",
+      "source": "sample_app/__init__.py:63"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/login",
+      "func": "login",
+      "doc": "",
+      "guard": "",
+      "source": "sample_app/auth.py:84"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/logout",
+      "func": "logout",
+      "doc": "",
+      "guard": "",
+      "source": "sample_app/auth.py:116"
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/me",
+      "func": "me",
+      "doc": "",
+      "guard": "",
+      "source": "sample_app/auth.py:77"
+    },
+    {
+      "method": "GET",
+      "path": "/auth/sso",
+      "func": "sso",
+      "doc": "",
+      "guard": "",
+      "source": "sample_app/auth.py:99"
+    },
+    {
+      "method": "GET",
+      "path": "/health",
+      "func": "health",
+      "doc": "",
+      "guard": "",
+      "source": "sample_app/__init__.py:55"
+    },
+    {
+      "method": "GET",
+      "path": "/version",
+      "func": "version",
+      "doc": "",
+      "guard": "",
+      "source": "sample_app/__init__.py:59"
+    }
+  ],
+  "logs": {
+    "web": [
+      "app.log"
+    ],
+    "all": [
+      {
+        "file": "app.log",
+        "defined_in": "sample_app/__init__.py",
+        "source": "sample_app/__init__.py:44"
+      },
+      {
+        "file": "worker.log",
+        "defined_in": "sample_app/worker.py",
+        "source": "sample_app/worker.py:35"
+      }
+    ]
+  },
+  "statusFiles": [
+    {
+      "file": "worker-status.json",
+      "defined_in": "sample_app/worker.py",
+      "source": "sample_app/worker.py:27"
+    }
+  ],
+  "packages": {
+    "count": 12,
+    "key": {
+      "flask": "3.1.3",
+      "ldap3": "2.9.1",
+      "waitress": "3.0.2"
+    }
+  },
+  "changelog": [
+    {
+      "version": "1.0.0",
+      "date": "",
+      "items": [
+        "符合《Python 程式與平台部署標準 v1.2》的最小範例：網站（Flask + Waitress）與一個背景服務。"
+      ]
+    }
+  ],
+  "codeMap": [
+    {
+      "path": "app.py",
+      "doc": "進入點：python -m waitress --call app:create_app",
+      "defs": [],
+      "lines": 5
+    },
+    {
+      "path": "sample_app/__init__.py",
+      "doc": "範例系統：符合《Python 程式與平台部署標準 v1.2》的最小網站。",
+      "defs": [
+        "PrefixMiddleware",
+        "create_app"
+      ],
+      "lines": 70
+    },
+    {
+      "path": "sample_app/auth.py",
+      "doc": "登入：AD 帳密（LDAPS）與 Windows SSO 兩個入口，共用同一套 Session 與平台授權。",
+      "defs": [
+        "verify_ad",
+        "windows_account",
+        "require_csrf",
+        "me",
+        "login",
+        "sso",
+        "logout"
+      ],
+      "lines": 121
+    },
+    {
+      "path": "sample_app/config.py",
+      "doc": "設定：位置由環境變數 APP_CONFIG_FILE 提供（正式環境為 shared\\config\\.env）。",
+      "defs": [
+        "log_dir",
+        "data_dir",
+        "check_production"
+      ],
+      "lines": 63
+    },
+    {
+      "path": "sample_app/worker.py",
+      "doc": "背景服務（由 WinSW 管理的常駐程式）：python -m sample_app.worker",
+      "defs": [
+        "run_once",
+        "main"
+      ],
+      "lines": 55
+    }
+  ],
+  "job": null,
+  "detected": {
+    "kinds": [
+      "web",
+      "services",
+      "auth"
+    ],
+    "evidence": {
+      "web": [
+        "deployment.json type=web+services"
+      ],
+      "services": [
+        "deployment.json services[1]"
+      ],
+      "auth": [
+        "deployment.json auth / .env.example AUTH_MODE"
+      ]
+    }
+  },
+  "gaps": [
+    "AUTH_SSO_ENABLED 沒有說明（.env.example:9）：請在 content.json 的 config 補一句。",
+    "AD_DOMAIN 沒有說明（.env.example:15）：請在 content.json 的 config 補一句。"
+  ]
+}

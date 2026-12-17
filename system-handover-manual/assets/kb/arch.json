@@ -1,0 +1,446 @@
+{
+  "layers": [
+    {
+      "id": 0,
+      "label": "使用者與入口"
+    },
+    {
+      "id": 1,
+      "label": "本系統程式"
+    },
+    {
+      "id": 2,
+      "label": "資料與狀態"
+    },
+    {
+      "id": 3,
+      "label": "外部依賴"
+    }
+  ],
+  "roles": {
+    "user": "使用者",
+    "iis": "入口（IIS）",
+    "web": "網站",
+    "service": "背景服務",
+    "db": "資料庫",
+    "shared": "共用資料夾",
+    "ad": "身分驗證（AD）",
+    "external": "外部系統",
+    "agent": "Agent 平台",
+    "monitor": "監測系統"
+  },
+  "nodes": [
+    {
+      "id": "user",
+      "role": "user",
+      "layer": 0,
+      "when": [
+        "web"
+      ],
+      "label": "使用者",
+      "sub": "瀏覽器",
+      "desc": "公司內網的同事，用瀏覽器打開 `https://<主機>{{prefix}}/`。",
+      "ok": [
+        "能打開首頁，並能登入。"
+      ],
+      "bad": [
+        "打不開、一直轉圈，或看到 IIS 的錯誤頁（不是系統自己的畫面）。"
+      ],
+      "where": []
+    },
+    {
+      "id": "iis",
+      "role": "iis",
+      "layer": 0,
+      "when": [
+        "web"
+      ],
+      "label": "IIS",
+      "sub": "HttpPlatformHandler",
+      "desc": "Windows Server 的網站伺服器。把 `{{prefix}}` 底下的請求轉給 Python 程序，並負責 HTTPS 與 `/auth/sso` 的 Windows 驗證。",
+      "ok": [
+        "IIS 管理員的站台下看得到子應用程式 `{{prefix}}`，且是啟動狀態。",
+        "`{{prefix}}/health` 回 200。"
+      ],
+      "bad": [
+        "HTTP 502／500／503 的 IIS 錯誤頁：多半是後面的 Python 程序沒有起來。"
+      ],
+      "where": [
+        {
+          "k": "設定",
+          "v": "web.config 與 IIS 子應用程式設定，由部署助手產生，不要手改"
+        },
+        {
+          "k": "IIS 記錄",
+          "v": "預設在 `C:\\inetpub\\logs\\LogFiles`（依伺服器設定）"
+        }
+      ]
+    },
+    {
+      "id": "web",
+      "role": "web",
+      "layer": 1,
+      "when": [
+        "web"
+      ],
+      "label": "網站",
+      "sub": "{{webfw}} · {{webserver}}",
+      "desc": "{{display}}的網站本體：處理頁面與 API、檢查登入與權限、寫 log。依部署標準提供 `/health` 與 `/version`。",
+      "ok": [
+        "`{{prefix}}/health` 回 200 與 `{\"status\":\"ok\"}`。",
+        "`{{prefix}}/version` 回 `{{version}}`（手冊產生時的版本）。"
+      ],
+      "bad": [
+        "IIS 錯誤頁（程序沒起來）。",
+        "系統自己的「系統錯誤」畫面（程式出錯，看 log 的 Traceback）。"
+      ],
+      "where": [
+        {
+          "k": "進入點",
+          "v": "{{entry}}"
+        },
+        {
+          "k": "日誌",
+          "v": "{{logdir}}\\{{weblog}}"
+        },
+        {
+          "k": "設定",
+          "v": "{{configfile}}"
+        },
+        {
+          "k": "路由來源",
+          "v": "見「目錄與設定」章節的端點表"
+        }
+      ]
+    },
+    {
+      "id": "svc",
+      "role": "service",
+      "layer": 1,
+      "when": [
+        "services"
+      ],
+      "repeat": "services",
+      "label": "{{svc.id}}",
+      "sub": "WinSW 服務",
+      "desc": "獨立的常駐背景程式，不受網站 AppPool 回收影響。啟動指令：`python {{svc.args}}`。",
+      "ok": [
+        "`Get-Service {{svc.id}}` 是 Running。",
+        "狀態檔 `{{statusfile}}` 的最後成功時間在預期的間隔內。"
+      ],
+      "bad": [
+        "服務 Stopped，或一直重新啟動。",
+        "服務是 Running 但最後成功時間過期（在跑但沒有成功）。"
+      ],
+      "where": [
+        {
+          "k": "服務名稱",
+          "v": "{{svc.id}}"
+        },
+        {
+          "k": "日誌",
+          "v": "{{logdir}}\\{{svc.log}}"
+        },
+        {
+          "k": "狀態檔",
+          "v": "{{datadir}}\\{{statusfile}}"
+        },
+        {
+          "k": "失敗時",
+          "v": "重啟策略 {{svc.restart}}；停止最多等 {{svc.stop}} 秒"
+        }
+      ]
+    },
+    {
+      "id": "shared",
+      "role": "shared",
+      "layer": 2,
+      "when": [
+        "web",
+        "services"
+      ],
+      "label": "shared 資料夾",
+      "sub": "設定 · 日誌 · 資料",
+      "desc": "每一版共用、換版本時不會被覆蓋的資料夾，放設定檔、log、資料與狀態檔。程式目錄是唯讀的，所有「寫入」都發生在這裡。",
+      "ok": [
+        "磁碟有足夠空間；log 持續有新紀錄；設定檔存在。"
+      ],
+      "bad": [
+        "磁碟滿（log 與狀態檔寫不進去，服務會看起來卡住）。",
+        "設定檔被改壞（網站或服務啟動時被防呆擋下）。"
+      ],
+      "where": [
+        {
+          "k": "根目錄",
+          "v": "{{root}}\\shared"
+        },
+        {
+          "k": "設定",
+          "v": "{{configfile}}"
+        },
+        {
+          "k": "日誌",
+          "v": "{{logdir}}"
+        },
+        {
+          "k": "資料",
+          "v": "{{datadir}}"
+        }
+      ]
+    },
+    {
+      "id": "db",
+      "role": "db",
+      "layer": 2,
+      "when": [
+        "database"
+      ],
+      "label": "PostgreSQL",
+      "sub": "{{dbname}} · {{schema}}",
+      "desc": "本系統的資料庫與 Schema。網站與背景服務只用「服務帳號」連線；建表與升級由部署時的 migrator 帳號切成 owner 執行。權限問題交給 DBA，不要自己改授權。",
+      "ok": [
+        "服務帳號能連線，查得到 `{{schema}}` 的資料表。"
+      ],
+      "bad": [
+        "permission denied：權限不足。",
+        "連線逾時或被拒絕：資料庫主機或網路問題。"
+      ],
+      "where": [
+        {
+          "k": "連線設定",
+          "v": "設定檔的 DATABASE_URL（含密碼，不要貼出來）"
+        },
+        {
+          "k": "角色",
+          "v": "{{dbprefix}}_owner／_rw／_ro／_migrator／_svc"
+        }
+      ]
+    },
+    {
+      "id": "employees",
+      "role": "db",
+      "layer": 2,
+      "when": [
+        "people"
+      ],
+      "label": "員工資料表",
+      "sub": "base.kh_ad_employees",
+      "desc": "全公司共用的員工資料（唯讀）。本系統只查詢，用來選人、帶出姓名與 Email、部門與主管。",
+      "ok": [
+        "服務帳號讀得到，選人功能搜尋得出資料。"
+      ],
+      "bad": [
+        "permission denied：沒有授權給本系統的群組，找 DBA。",
+        "選人功能回 502：讀不到員工表（名單頁仍可開）。"
+      ],
+      "where": [
+        {
+          "k": "設定",
+          "v": "EMPLOYEE_TABLE 與欄位對應"
+        }
+      ]
+    },
+    {
+      "id": "ad",
+      "role": "ad",
+      "layer": 3,
+      "when": [
+        "auth"
+      ],
+      "label": "AD 網域",
+      "sub": "LDAP(S) 驗證",
+      "desc": "公司的帳號系統。回答「這個帳號密碼對不對」，不決定能不能用本系統（那是本系統自己的開通名單）。",
+      "ok": [
+        "從伺服器連得到 AD 的 636（LDAPS）或 389（LDAP）埠。"
+      ],
+      "bad": [
+        "連不到：所有人無法用帳號密碼登入（SSO 不受影響）。",
+        "只有單一帳號失敗：帳號鎖定或密碼過期。"
+      ],
+      "where": [
+        {
+          "k": "設定",
+          "v": "AD_SERVER、AD_DOMAIN、AD_CA_FILE"
+        },
+        {
+          "k": "負責人",
+          "v": "AD 管理者（見聯絡與升級路徑）"
+        }
+      ]
+    },
+    {
+      "id": "agent",
+      "role": "agent",
+      "layer": 3,
+      "when": [
+        "agent"
+      ],
+      "label": "內部 Agent 平台",
+      "sub": "/v1/chat/completions",
+      "desc": "公司內部的 AI Agent 平台。長得像 OpenAI API，但行為不相容（HTTP 200 不代表成功、429 可能是參數錯、沒有跨呼叫記憶）。",
+      "ok": [
+        "呼叫能回非空的內容。"
+      ],
+      "bad": [
+        "200 但內容空白、429、504、500「No static resource」。"
+      ],
+      "where": [
+        {
+          "k": "設定",
+          "v": "BASE_URL、API_KEY、MODEL_ID"
+        }
+      ]
+    },
+    {
+      "id": "ext-source",
+      "role": "external",
+      "layer": 3,
+      "when": [
+        "services"
+      ],
+      "pending": true,
+      "label": "資料來源／外部系統",
+      "sub": "待補",
+      "desc": "待補：背景服務從哪裡取得資料、把結果送到哪裡（設備、其他系統、檔案、API）。這是業務知識，無法從程式推得。",
+      "ok": [
+        "待補"
+      ],
+      "bad": [
+        "待補"
+      ],
+      "where": [
+        {
+          "k": "負責窗口",
+          "v": "待補"
+        }
+      ]
+    },
+    {
+      "id": "monitor",
+      "role": "monitor",
+      "layer": 3,
+      "when": [
+        "heartbeat"
+      ],
+      "label": "CIMSENTRY",
+      "sub": "服務監測",
+      "desc": "定時呼叫本系統的心跳 API，判斷系統是否活著、有沒有持續成功工作；異常時告警。",
+      "ok": [
+        "心跳 API 免登入回 JSON，狀態為 ok，最後成功時間在預期間隔內。"
+      ],
+      "bad": [
+        "告警「很久沒有成功」或「無法連線」。"
+      ],
+      "where": []
+    }
+  ],
+  "edges": [
+    {
+      "from": "user",
+      "to": "iis",
+      "label": "HTTPS",
+      "when": [
+        "web"
+      ]
+    },
+    {
+      "from": "iis",
+      "to": "web",
+      "label": "轉給本機埠",
+      "when": [
+        "web"
+      ]
+    },
+    {
+      "from": "web",
+      "to": "ad",
+      "label": "LDAP(S)",
+      "when": [
+        "web",
+        "auth"
+      ]
+    },
+    {
+      "from": "web",
+      "to": "db",
+      "label": "SQL",
+      "when": [
+        "web",
+        "database"
+      ]
+    },
+    {
+      "from": "web",
+      "to": "employees",
+      "label": "唯讀",
+      "when": [
+        "web",
+        "people"
+      ]
+    },
+    {
+      "from": "web",
+      "to": "shared",
+      "label": "設定・log",
+      "when": [
+        "web"
+      ]
+    },
+    {
+      "from": "web",
+      "to": "agent",
+      "label": "HTTPS",
+      "when": [
+        "web",
+        "agent"
+      ]
+    },
+    {
+      "from": "svc",
+      "to": "shared",
+      "label": "log・狀態檔",
+      "when": [
+        "services"
+      ],
+      "repeat": "services"
+    },
+    {
+      "from": "svc",
+      "to": "db",
+      "label": "SQL",
+      "when": [
+        "services",
+        "database"
+      ],
+      "repeat": "services"
+    },
+    {
+      "from": "svc",
+      "to": "ext-source",
+      "label": "資料",
+      "when": [
+        "services"
+      ],
+      "repeat": "services"
+    },
+    {
+      "from": "svc",
+      "to": "agent",
+      "label": "HTTPS",
+      "when": [
+        "services",
+        "agent"
+      ],
+      "repeat": "services"
+    },
+    {
+      "from": "monitor",
+      "to": "web",
+      "label": "心跳 GET",
+      "when": [
+        "heartbeat",
+        "web"
+      ]
+    }
+  ]
+}
