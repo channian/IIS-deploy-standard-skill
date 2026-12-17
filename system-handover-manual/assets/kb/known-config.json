@@ -17,5 +17,18 @@
   "REQUEST_TIMEOUT": { "desc": "呼叫 Agent 平台的逾時秒數。", "restart": "是" },
   "VERIFY_SSL": { "desc": "是否驗證 Agent 平台的憑證。內網自簽憑證時建議改用 CA_BUNDLE，而不是關閉驗證。", "restart": "是" },
   "CA_BUNDLE": { "desc": "內部 CA 憑證檔路徑，用來驗證自簽憑證的平台。", "restart": "是" },
-  "DEMO_MODE": { "desc": "示範模式：不呼叫真實的 Agent 平台。正式環境應為 `false`。", "restart": "是" }
+  "DEMO_MODE": { "desc": "示範模式：不呼叫真實的 Agent 平台。正式環境應為 `false`。", "restart": "是" },
+  "*_SQL_SERVER": { "desc": "SQL Server 主機。寫法：主機、主機,埠號、主機\\執行個體（埠號用逗號，不是冒號）；一律以 TCP 連線。" },
+  "*_SQL_DATABASE": { "desc": "資料庫名稱（必要）。" },
+  "*_SQL_DRIVER": { "desc": "ODBC 驅動名稱。不設就自動挑選本機已安裝的最新版；設定時必須是已安裝的驅動名稱。" },
+  "*_SQL_TRUSTED": { "desc": "`yes` 表示用 Windows 整合驗證（以排程的執行帳號登入資料庫），預設 `no`（用 SQL 帳號與密碼）。" },
+  "*_SQL_USER": { "desc": "SQL 驗證帳號（`*_SQL_TRUSTED=no` 時必要）。向 DBA 申請，只給本程式需要的最小權限。" },
+  "*_SQL_PASSWORD": { "desc": "SQL 驗證密碼（機密）。換密碼時由系統管理員身分編輯 .env，下一輪排程執行時生效。" },
+  "*_SQL_ENCRYPT": { "desc": "是否加密連線，預設 `yes`（Windows 內建的舊版「SQL Server」驅動不支援，未明確設定時不送出）。" },
+  "*_SQL_TRUST_CERT": { "desc": "是否信任伺服器憑證，預設 `yes`（內網自簽憑證）。" },
+  "*_ORA_DSN": { "desc": "Oracle 連線字串，例如 `host:1521/service_name`（必要）。" },
+  "*_ORA_USER": { "desc": "Oracle 帳號（必要）。向 DBA 申請，只給本程式需要的最小權限。" },
+  "*_ORA_PASSWORD": { "desc": "Oracle 密碼（機密）。換密碼時由系統管理員身分編輯 .env，下一輪排程執行時生效。" },
+  "*_TIME_BUDGET_SEC": { "desc": "每一輪的時間預算（秒）。超過只會記錄警告，不會中斷；應小於排程的執行間隔。預設 60。" },
+  "*_LOG_DIR": { "desc": "日誌資料夾。不設時 Windows 預設是 `C:\\ProgramData\\<系統名>\\logs`；正式主機不要設，開發主機才使用（例如 `logs`）。" }
 }

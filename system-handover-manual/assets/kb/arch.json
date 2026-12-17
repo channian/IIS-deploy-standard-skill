@@ -2,7 +2,7 @@
   "layers": [
     {
       "id": 0,
-      "label": "使用者與入口"
+      "label": "入口與觸發"
     },
     {
       "id": 1,
@@ -27,7 +27,9 @@
     "ad": "身分驗證（AD）",
     "external": "外部系統",
     "agent": "Agent 平台",
-    "monitor": "監測系統"
+    "monitor": "監測系統",
+    "scheduler": "工作排程器",
+    "job": "排程程式"
   },
   "nodes": [
     {
@@ -152,13 +154,147 @@
       ]
     },
     {
-      "id": "shared",
+      "id": "scheduler",
+      "role": "scheduler",
+      "layer": 0,
+      "when": [
+        "job"
+      ],
+      "label": "工作排程器",
+      "sub": "{{taskname}}",
+      "desc": "Windows 內建的工作排程器，依設定的時間啟動排程程式（{{schedule}}）。它只負責「準時叫醒」，不管程式有沒有成功；成功與否要看「上次執行結果」與程式日誌。",
+      "ok": [
+        "排程狀態（State）是 Ready，執行當下是 Running。",
+        "`LastTaskResult` 是 0，`NextRunTime` 有值而且合理。"
+      ],
+      "bad": [
+        "State 是 Disabled：排程被停用，資料不會更新。",
+        "`LastTaskResult` 不是 0：最近一次沒有完全成功，代碼的意思見「疑難排除」。",
+        "`NextRunTime` 空白或很久以前：排程沒有在排下一輪。"
+      ],
+      "where": [
+        {
+          "k": "排程名稱",
+          "v": "{{taskname}}"
+        },
+        {
+          "k": "執行頻率",
+          "v": "{{schedule}}"
+        },
+        {
+          "k": "單次上限",
+          "v": "{{timelimit}} 分鐘（超過會被排程器終止）"
+        },
+        {
+          "k": "執行帳號",
+          "v": "{{runas}}"
+        },
+        {
+          "k": "在哪裡看",
+          "v": "`taskschd.msc` → 工作排程器程式庫 → {{taskname}}；或用 `Get-ScheduledTask -TaskName '{{taskname}}' | Get-ScheduledTaskInfo`"
+        }
+      ]
+    },
+    {
+      "id": "job",
+      "role": "job",
+      "layer": 1,
+      "when": [
+        "job"
+      ],
+      "label": "{{app}}.exe",
+      "sub": "跑一輪就結束",
+      "desc": "Nuitka 打包的獨立執行檔，不常駐。每次被排程叫醒就：讀取 `.env` → 連線資料庫 → 處理一輪 → 寫日誌 → 以結束碼回報後結束（0 成功、1 部分失敗、2 整輪失敗）。",
+      "ok": [
+        "`{{jobexe}} --version` 能印出版本（手冊產生時是 {{version}}）。",
+        "日誌每一輪都有一行摘要，而且是 `errors=0`。"
+      ],
+      "bad": [
+        "排程的 `LastTaskResult` 不是 0。",
+        "日誌出現 ERROR；或完全沒有新的日誌（排程沒跑，或程式一啟動就失敗）。"
+      ],
+      "where": [
+        {
+          "k": "程式",
+          "v": "{{jobexe}}"
+        },
+        {
+          "k": "日誌",
+          "v": "{{logdir}}\\{{joblog}}"
+        },
+        {
+          "k": "設定",
+          "v": "{{configfile}}"
+        },
+        {
+          "k": "自我檢查",
+          "v": "`{{jobexe}} selfcheck --db`（唯讀，不寫入）"
+        }
+      ]
+    },
+    {
+      "id": "jobfiles",
       "role": "shared",
       "layer": 2,
       "when": [
-        "web",
-        "services"
+        "job"
       ],
+      "label": ".env 與日誌",
+      "sub": "設定 · 日誌",
+      "desc": "程式讀 `.env`（含密碼，權限被鎖定，只有執行帳號與管理員讀得到），日誌寫到 `C:\\ProgramData\\<App>\\logs`（每天輪替、保留 90 天）。環境變數的優先權高於 `.env`。",
+      "ok": [
+        "`.env` 存在且執行帳號讀得到。",
+        "日誌持續有新紀錄，磁碟有空間。"
+      ],
+      "bad": [
+        "`.env` 被改壞、被改了權限，或執行帳號讀不到：整輪失敗（結束碼 2）。",
+        "磁碟滿：日誌寫不進去。"
+      ],
+      "where": [
+        {
+          "k": "設定",
+          "v": "{{configfile}}"
+        },
+        {
+          "k": "日誌",
+          "v": "{{logdir}}"
+        }
+      ]
+    },
+    {
+      "id": "jobdb",
+      "role": "db",
+      "layer": 3,
+      "when": [
+        "job-db"
+      ],
+      "label": "{{jobdb}}",
+      "sub": "{{jobdbkey}}",
+      "desc": "排程程式連線的外部資料庫（來源、目標，或兩者）。主機與資料庫名稱寫在 `.env`，帳號由 DBA 核發最小權限；這個資料庫不屬於本系統，不要自己改授權。",
+      "ok": [
+        "`{{jobexe}} selfcheck --db` 的資料庫連線與時間差項目都是 `[ OK ]`。"
+      ],
+      "bad": [
+        "登入失敗：帳號或密碼不對、密碼剛換過。",
+        "連線逾時或被拒：資料庫主機、網路或防火牆問題。",
+        "寫入 0 列：目的資料表沒有預建資料或鍵值對不上。"
+      ],
+      "where": [
+        {
+          "k": "連線設定",
+          "v": "`.env` 的 {{jobdbkey}} 等項目（含密碼，不要貼出來）"
+        },
+        {
+          "k": "負責人",
+          "v": "DBA（見聯絡與升級路徑）"
+        }
+      ]
+    },
+    {
+      "id": "shared",
+      "role": "shared",
+      "layer": 2,
+      "when": ["web|services"],
       "label": "shared 資料夾",
       "sub": "設定 · 日誌 · 資料",
       "desc": "每一版共用、換版本時不會被覆蓋的資料夾，放設定檔、log、資料與狀態檔。程式目錄是唯讀的，所有「寫入」都發生在這裡。",
@@ -296,7 +432,8 @@
       "role": "external",
       "layer": 3,
       "when": [
-        "services"
+        "services|job",
+        "!job-db"
       ],
       "pending": true,
       "label": "資料來源／外部系統",
@@ -432,6 +569,47 @@
         "agent"
       ],
       "repeat": "services"
+    },
+    {
+      "from": "scheduler",
+      "to": "job",
+      "label": "定時啟動",
+      "when": [
+        "job"
+      ]
+    },
+    {
+      "from": "job",
+      "to": "jobfiles",
+      "label": "設定・日誌",
+      "when": [
+        "job"
+      ]
+    },
+    {
+      "from": "job",
+      "to": "jobdb",
+      "label": "SQL",
+      "when": [
+        "job-db"
+      ]
+    },
+    {
+      "from": "job",
+      "to": "ext-source",
+      "label": "資料",
+      "when": [
+        "job"
+      ]
+    },
+    {
+      "from": "job",
+      "to": "agent",
+      "label": "HTTPS",
+      "when": [
+        "job",
+        "agent"
+      ]
     },
     {
       "from": "monitor",

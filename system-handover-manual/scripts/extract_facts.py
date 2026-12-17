@@ -241,12 +241,51 @@ def service_module(args):
 
 
 def detect_job(root):
+    """排程打包（python-job-packaging）的專案：從 deploy/ 腳本與設定範本讀出排程參數。"""
     deploy = os.path.join(root, "deploy")
     has = {n: os.path.isfile(os.path.join(deploy, n)) for n in ("register_task.ps1", "build_nuitka.ps1", "preflight.ps1", "protect_env.ps1")}
     if not (has["register_task.ps1"] or has["build_nuitka.ps1"]):
         return None
     runner = next((f for f in sorted(os.listdir(root)) if re.match(r"^run_.+\.py$", f)), "")
-    return {"scripts": [n for n, ok in has.items() if ok], "runner": runner, "app": runner[4:-3] if runner else ""}
+    app = runner[4:-3] if runner else ""
+    job = {"scripts": [n for n, ok in has.items() if ok], "runner": runner, "app": app,
+           "taskName": "", "intervalMinutes": None, "at": "", "timeLimitMinutes": None, "runAs": "",
+           "prefix": "", "appDirName": "", "db": "", "description": "", "version": "", "commands": []}
+    reg = read_text(os.path.join(deploy, "register_task.ps1")) or ""
+
+    def ps_default(name, kind):
+        pat = r"\[%s\]\$%s\s*=\s*" % (kind, name)
+        m = re.search(pat + (r'"([^"]*)"' if kind == "string" else r"(-?\d+)"), reg)
+        return m.group(1) if m else ""
+    job["taskName"] = ps_default("TaskName", "string")
+    job["at"] = ps_default("At", "string")
+    for key, name in (("intervalMinutes", "IntervalMinutes"), ("timeLimitMinutes", "TimeLimitMinutes")):
+        v = ps_default(name, "int")
+        job[key] = int(v) if v != "" else None
+    m = re.search(r'\$desc\s*=\s*"([^"$]+?)[。.]', reg)
+    job["description"] = m.group(1).strip() if m else ""
+    if app:
+        pkg = os.path.join(root, app)
+        init = read_text(os.path.join(pkg, "__init__.py")) or ""
+        m = re.search(r'__version__\s*=\s*["\']([^"\']+)["\']', init)
+        job["version"] = m.group(1) if m else ""
+        cfg = read_text(os.path.join(pkg, "config.py")) or ""
+        m = re.search(r'APP_DIR_NAME\s*=\s*["\']([^"\']+)["\']', cfg)
+        job["appDirName"] = m.group(1) if m else ""
+        main_src = read_text(os.path.join(pkg, "__main__.py")) or ""
+        job["commands"] = [c for c in re.findall(r'add_parser\(\s*["\']([A-Za-z_-]+)["\']', main_src)]
+        if not job["description"]:
+            m = re.match(r'\s*"""([^\n"]+)', init)
+            job["description"] = m.group(1).strip() if m else ""
+    env = read_text(os.path.join(root, ".env.example")) or ""
+    keys = re.findall(r"^\s*#?\s*([A-Z][A-Z0-9]*)_[A-Z0-9_]+\s*=", env, re.M)
+    if keys:
+        job["prefix"] = max(set(keys), key=keys.count)
+    if re.search(r"_SQL_SERVER\s*=", env):
+        job["db"] = "sqlserver"
+    elif re.search(r"_ORA_DSN\s*=", env):
+        job["db"] = "oracle"
+    return job
 
 
 def extract(root):
@@ -254,11 +293,8 @@ def extract(root):
     decl = load_declaration(root)
     d = decl if decl and not decl.get("_invalid") else {}
     only = d.get("include") or None
-    py_files = walk_py(root, only if only else None)
-    if only:  # include 沒列到的根目錄檔案（如 run_xxx.py）不納入；測試資料夾也不放進程式地圖
-        py_files = [p for p in py_files if "/tests/" not in "/" + rel(root, p)]
-    else:
-        py_files = [p for p in py_files if "/tests/" not in "/" + rel(root, p)]
+    py_files = walk_py(root, only)  # include 沒列到的根目錄檔案（如 run_xxx.py）不納入
+    py_files = [p for p in py_files if "/tests/" not in "/" + rel(root, p)]  # 測試不放進程式地圖
     routes, code_map, logs, status_files, hits = scan_python(root, py_files)
     template = d.get("configTemplate") or ".env.example"
     env = parse_env_example(root, template)
@@ -302,9 +338,9 @@ def extract(root):
         add("job", "deploy/register_task.ps1 或 build_nuitka.ps1")
 
     gaps = []
-    if decl is None:
+    if decl is None and not job:
         gaps.append("找不到 deployment.json：無法得知系統名稱、版本、類型，請在 content.json 補。")
-    elif decl.get("_invalid"):
+    elif decl and decl.get("_invalid"):
         gaps.append("deployment.json 不是合法的 JSON。")
     if not env:
         gaps.append("找不到 .env.example：設定項目表是空的。")
@@ -316,6 +352,16 @@ def extract(root):
     if hits["apscheduler"] and d.get("web"):
         gaps.append("程式裡有 APScheduler／threading.Timer：排程可能放在網站程序，請人工確認是否已拆成背景服務。")
 
+    if job:
+        if not job["taskName"]:
+            gaps.append("deploy/register_task.ps1 找不到 -TaskName 預設值：工作排程名稱需要人補（content.json 的 variables.taskname）。")
+        if job["intervalMinutes"] is None:
+            gaps.append("deploy/register_task.ps1 找不到 -IntervalMinutes 預設值：執行頻率需要人補。")
+        if not job["prefix"]:
+            gaps.append(".env.example 找不到統一的環境變數前綴：請在 content.json 的 variables.envprefix 補。")
+        if not job["appDirName"]:
+            gaps.append("找不到 config.py 的 APP_DIR_NAME：C:\\ProgramData 底下的資料夾名稱需要人補（variables.programdata）。")
+
     app = d.get("application") or (job or {}).get("app") or os.path.basename(root)
     facts = {
         "schema": SCHEMA,
@@ -323,10 +369,10 @@ def extract(root):
         "project": {"folder": os.path.basename(root)},
         "application": app,
         "displayName": d.get("displayName") or "",
-        "version": d.get("version") or "",
+        "version": d.get("version") or (job or {}).get("version") or "",
         "standard": d.get("standard") or "",
         "python": d.get("python") or "",
-        "type": typ,
+        "type": typ or ("job" if job else ""),
         "web": d.get("web") or {},
         "auth": auth,
         "services": services,

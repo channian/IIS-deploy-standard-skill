@@ -1,0 +1,1465 @@
+{
+  "module": "job",
+  "label": "排程打包（工作排程器）",
+  "entries": [
+    {
+      "id": "job-no-run",
+      "title": "資料沒有更新：排程沒有在跑",
+      "symptom": "使用者說資料沒有更新；工作排程的「上次執行時間」停在很久以前，或排程狀態不是 Ready。",
+      "kw": [
+        "資料沒更新",
+        "沒有執行",
+        "停用",
+        "Disabled",
+        "NextRunTime",
+        "LastRunTime",
+        "排程不見",
+        "沒有在跑"
+      ],
+      "sev": "high",
+      "touch": [
+        "scheduler",
+        "job"
+      ],
+      "first": [
+        {
+          "t": "看排程的狀態與最近一次執行。",
+          "c": "$t = Get-ScheduledTask -TaskName '{{taskname}}'; $t.State; $t | Get-ScheduledTaskInfo | Select-Object LastRunTime, LastTaskResult, NextRunTime"
+        },
+        {
+          "t": "看日誌最後一次寫入的時間（程式有跑就一定會寫日誌）。",
+          "c": "Get-Item '{{logdir}}\\{{joblog}}' | Select-Object LastWriteTime, Length"
+        }
+      ],
+      "causes": [
+        {
+          "id": "disabled",
+          "t": "排程被停用（State 是 Disabled）",
+          "p": "高",
+          "sig": "State 顯示 Disabled，NextRunTime 空白。常見於上次維護、更新或調查時停用，之後忘了恢復。",
+          "chk": {
+            "t": "確認狀態，並先問清楚是誰、為什麼停用——可能是刻意的（例如正在換資料庫密碼、避免與其他寫入者重複寫入）。",
+            "c": "(Get-ScheduledTask -TaskName '{{taskname}}').State"
+          },
+          "fix": [
+            {
+              "t": "確認可以恢復之後再啟用（見「緊急操作」的暫停／恢復）。",
+              "c": "Enable-ScheduledTask -TaskName '{{taskname}}'"
+            },
+            {
+              "t": "恢復後，停用期間錯過的時段不會自動補；是否要補跑見「停機或停用期間的資料缺了」。"
+            }
+          ],
+          "own": "self",
+          "avoid": "不要在沒問過的情況下恢復——停用可能是為了避免兩邊同時寫入同一批資料。",
+          "verify": "State 變成 Ready，NextRunTime 有值；下一輪過後 LastRunTime 更新、LastTaskResult 為 0。",
+          "ref": "ops-job-pause"
+        },
+        {
+          "id": "still-running",
+          "t": "上一輪還在執行（卡住），後面的幾輪都被略過",
+          "p": "中",
+          "sig": "LastTaskResult 是 0x41301（執行中）而且已經很久；日誌最後一行很久以前，沒有「errors=」的摘要。排程設定為「上一輪未結束就略過新的一輪」，所以一輪卡住會讓後面全部停擺。",
+          "chk": {
+            "t": "看目前是不是還在執行，以及日誌最後的紀錄。",
+            "c": "Get-ScheduledTask -TaskName '{{taskname}}' | Get-ScheduledTaskInfo | Select-Object LastRunTime, LastTaskResult, NextRunTime; Get-Content '{{logdir}}\\{{joblog}}' -Tail 30"
+          },
+          "fix": [
+            {
+              "t": "若確定卡住（已遠超過單次上限 {{timelimit}} 分鐘），先收集故障資料包，再結束這一輪。",
+              "c": "Stop-ScheduledTask -TaskName '{{taskname}}'"
+            },
+            {
+              "t": "找出卡住的原因（多半是資料庫鎖定或回應很慢），交給開發或 DBA；見「一直在執行（0x41301）」。"
+            }
+          ],
+          "own": "dev",
+          "avoid": "結束程序之前先收集故障資料包，否則卡住的證據會消失。",
+          "verify": "State 回到 Ready；下一輪起日誌恢復每輪一行摘要。",
+          "ref": "ops-bundle"
+        },
+        {
+          "id": "task-missing",
+          "t": "排程不存在（被刪除，或主機重建後沒有重新註冊）",
+          "p": "低",
+          "sig": "Get-ScheduledTask 找不到 {{taskname}}。",
+          "chk": {
+            "t": "確認排程是否存在。",
+            "c": "Get-ScheduledTask -TaskName '{{taskname}}' -ErrorAction SilentlyContinue | Select-Object TaskName, State"
+          },
+          "fix": [
+            {
+              "t": "請系統管理員在安裝目錄重新註冊排程。不帶 -IntervalMinutes 時使用專案預設（{{schedule}}）；若線上原本不是預設值，要帶上原本的數值。執行帳號依實際需要填寫（建議 SYSTEM）。",
+              "c": "cd '{{jobroot}}'\n.\\deploy\\register_task.ps1 -RunAs \"SYSTEM\""
+            }
+          ],
+          "own": "infra",
+          "avoid": "不要憑印象註冊——頻率、單次上限填錯會造成重複寫入或被略過。頻率與單次上限見「系統資料」。",
+          "verify": "Get-ScheduledTask 找得到排程，State 為 Ready；下一輪後 LastTaskResult 為 0。"
+        }
+      ],
+      "esc": "三項都不符合：先執行「收集故障資料包」，再聯絡開發。"
+    },
+    {
+      "id": "job-partial",
+      "title": "排程上次結果是 0x1（部分失敗）",
+      "symptom": "LastTaskResult 是 0x1（十進位 1）：這一輪有部分項目失敗，其餘已完成。日誌裡有 ERROR 行，摘要的 errors 不是 0。",
+      "kw": [
+        "0x1",
+        "部分失敗",
+        "partial",
+        "ERROR",
+        "errors",
+        "結束碼 1",
+        "LastTaskResult"
+      ],
+      "sev": "mid",
+      "touch": [
+        "scheduler",
+        "job"
+      ],
+      "first": [
+        {
+          "t": "看日誌裡最近的 ERROR 行。",
+          "c": "Select-String -Path '{{logdir}}\\{{joblog}}' -Pattern 'ERROR' | Select-Object -Last 20"
+        },
+        {
+          "t": "看是偶發還是每一輪都這樣：看最近幾輪的摘要。",
+          "c": "Select-String -Path '{{logdir}}\\{{joblog}}' -Pattern 'errors=' | Select-Object -Last 10"
+        }
+      ],
+      "causes": [
+        {
+          "id": "transient",
+          "t": "偶發失敗（資料庫鎖定、逾時等），下一輪就好了",
+          "p": "高",
+          "sig": "ERROR 只出現在個別幾輪，之後的摘要又回到 errors=0；同一筆資料重跑正常。",
+          "chk": {
+            "t": "比對最近幾輪的摘要，看失敗是否自己恢復。",
+            "c": "Select-String -Path '{{logdir}}\\{{joblog}}' -Pattern 'errors=' | Select-Object -Last 10"
+          },
+          "fix": [
+            {
+              "t": "不用處理，持續觀察。若同一個時段反覆發生，把 ERROR 行與時間整理起來回報開發或 DBA。"
+            }
+          ],
+          "own": "self",
+          "avoid": "不要為了一次偶發失敗就手動重跑——可能重複寫入。先確認下一輪是否自行補上。",
+          "verify": "接下來幾輪的摘要都是 errors=0，LastTaskResult 為 0。"
+        },
+        {
+          "id": "same-item",
+          "t": "固定某一筆（或某一類）資料每一輪都失敗",
+          "p": "中",
+          "sig": "每一輪的 ERROR 都是同一個項目、同樣的訊息。",
+          "chk": {
+            "t": "看 ERROR 行的訊息是否每次相同，記下項目與錯誤內容。",
+            "c": "Select-String -Path '{{logdir}}\\{{joblog}}' -Pattern 'ERROR' | Select-Object -Last 20"
+          },
+          "fix": [
+            {
+              "t": "把 ERROR 行與出問題的項目交給開發；資料本身的問題（來源資料缺漏、格式異常）請業務窗口確認來源。"
+            }
+          ],
+          "own": "dev",
+          "verify": "修正後的下一輪 errors=0。",
+          "ref": "ops-bundle"
+        },
+        {
+          "id": "permission",
+          "t": "資料庫或目的系統的權限被改過（permission denied、找不到物件）",
+          "p": "低",
+          "sig": "ERROR 訊息含 permission、denied 或找不到物件；剛好在 DBA 做過權限或資料表異動之後。",
+          "chk": {
+            "t": "看 ERROR 行是否含權限或物件相關的訊息。",
+            "c": "Select-String -Path '{{logdir}}\\{{joblog}}' -Pattern 'ERROR' | Select-Object -Last 20"
+          },
+          "fix": [
+            {
+              "t": "把完整的錯誤訊息（遮掉密碼）與時間交給 DBA，請對方確認並補回權限。"
+            }
+          ],
+          "own": "dba",
+          "avoid": "不要自己改資料庫授權，也不要改用權限更大的帳號讓它能跑。",
+          "verify": "下一輪 errors=0。"
+        }
+      ],
+      "esc": "反覆發生而且原因不明：先執行「收集故障資料包」，再聯絡開發。"
+    },
+    {
+      "id": "job-fatal",
+      "title": "排程上次結果是 0x2（整輪失敗）",
+      "symptom": "LastTaskResult 是 0x2（十進位 2）：整輪都沒有做成，常見於設定、連線或讀不到 .env。日誌可能只有一兩行錯誤，甚至完全沒有新紀錄。",
+      "kw": [
+        "0x2",
+        "整輪失敗",
+        "設定錯誤",
+        "結束碼 2",
+        "讀不到 .env",
+        "selfcheck",
+        "缺少環境變數"
+      ],
+      "sev": "high",
+      "touch": [
+        "scheduler",
+        "job",
+        "shared",
+        "db"
+      ],
+      "first": [
+        {
+          "t": "看日誌最後 30 行，找「設定錯誤」「缺少環境變數」「連線」之類的訊息。",
+          "c": "Get-Content '{{logdir}}\\{{joblog}}' -Tail 30"
+        },
+        {
+          "t": "跑自我檢查找出哪一項不過（唯讀、不寫入任何資料；請用系統管理員身分的 PowerShell）。",
+          "c": "& '{{jobexe}}' selfcheck --db"
+        }
+      ],
+      "causes": [
+        {
+          "id": "env-unreadable",
+          "t": "排程的執行帳號讀不到 .env（權限被改、換了執行帳號）",
+          "p": "高",
+          "sig": "你用管理員跑 selfcheck 一切正常，但排程跑出來是 0x2；或訊息是找不到、無法讀取 .env。",
+          "chk": {
+            "t": "看 .env 的權限清單：應該只有排程的執行帳號與管理員。",
+            "c": "icacls '{{jobenv}}'"
+          },
+          "fix": [
+            {
+              "t": "請系統管理員重新套用權限（-RunAs 填排程的執行帳號，建議 SYSTEM）。",
+              "c": "cd '{{jobroot}}'\n.\\deploy\\protect_env.ps1 -RunAs \"SYSTEM\""
+            }
+          ],
+          "own": "infra",
+          "avoid": "不要為了讓它能讀，就把 .env 開放給 Everyone 或 Users——裡面有資料庫密碼。",
+          "verify": "手動啟動一輪（見「立即執行一輪」）後 LastTaskResult 為 0。",
+          "ref": "ops-job-runnow"
+        },
+        {
+          "id": "config-bad",
+          "t": ".env 缺項或格式錯誤（剛改過設定之後最常見）",
+          "p": "高",
+          "sig": "日誌有「設定錯誤」或「缺少環境變數 XXX」，訊息會點名項目；SQL Server 主機若寫成「主機:埠號」（應該是逗號）也會被擋下。",
+          "chk": {
+            "t": "只列出 .env 有哪些項目名稱（不顯示值），對照「目錄與設定」章節的項目表看有沒有缺項；並用 selfcheck 看是哪一項。",
+            "c": "Get-Content '{{configfile}}' | Where-Object { $_ -match '^\\s*[A-Z][A-Z0-9_]*=' } | ForEach-Object { ($_ -split '=')[0] }"
+          },
+          "fix": [
+            {
+              "t": "用系統管理員身分編輯 .env，補上缺的項目或改正格式。.env 含密碼，不要截圖、不要貼到聊天。下一輪就會生效，不需要重啟任何東西。",
+              "c": "notepad '{{configfile}}'"
+            }
+          ],
+          "own": "self",
+          "verify": "selfcheck --db 全部 [ OK ]；下一輪 LastTaskResult 為 0。"
+        },
+        {
+          "id": "db-unreachable",
+          "t": "連不上資料庫（密碼換了、主機寫錯、網路或資料庫主機問題）",
+          "p": "中",
+          "sig": "日誌的錯誤是連線、登入或逾時；selfcheck 的資料庫項目是 [FAIL]。",
+          "chk": {
+            "t": "跑 selfcheck --db，看資料庫那一段的訊息。",
+            "c": "& '{{jobexe}}' selfcheck --db"
+          },
+          "fix": [
+            {
+              "t": "依「資料庫連不上或登入失敗」那一條的步驟繼續。"
+            }
+          ],
+          "own": "dba",
+          "verify": "selfcheck --db 的資料庫項目是 [ OK ]。"
+        },
+        {
+          "id": "unexpected",
+          "t": "程式未預期的錯誤（例外）",
+          "p": "低",
+          "sig": "日誌有 Traceback；selfcheck 都通過。",
+          "chk": {
+            "t": "看日誌裡最後一個 Traceback。",
+            "c": "Select-String -Path '{{logdir}}\\{{joblog}}' -Pattern 'Traceback' -Context 0,15 | Select-Object -Last 1"
+          },
+          "fix": [
+            {
+              "t": "先執行「收集故障資料包」，連同錯誤發生的時間一起交給開發。"
+            }
+          ],
+          "own": "dev",
+          "ref": "ops-bundle"
+        }
+      ],
+      "esc": "以上都不符合：先執行「收集故障資料包」，再聯絡開發。"
+    },
+    {
+      "id": "job-logon-fail",
+      "title": "排程上次結果是 0x8007052E（登入失敗）",
+      "symptom": "LastTaskResult 是 0x8007052E：排程用來執行的帳號登入失敗，程式根本沒有啟動，所以日誌沒有新紀錄。",
+      "kw": [
+        "0x8007052E",
+        "登入失敗",
+        "密碼",
+        "帳號",
+        "排程帳號",
+        "改密碼",
+        "RunAs"
+      ],
+      "sev": "high",
+      "touch": [
+        "scheduler"
+      ],
+      "first": [
+        {
+          "t": "看排程是用哪個帳號執行的。",
+          "c": "(Get-ScheduledTask -TaskName '{{taskname}}').Principal | Format-List UserId, LogonType"
+        }
+      ],
+      "causes": [
+        {
+          "id": "pwd-changed",
+          "t": "排程綁定的是個人或網域帳號，密碼被換過或帳號被停用",
+          "p": "高",
+          "sig": "UserId 是個人或網域帳號而不是 SYSTEM；最近有人改過該帳號的密碼。",
+          "chk": {
+            "t": "確認排程的執行帳號（上一步的結果），並確認該帳號是否還有效、密碼是否剛換過。"
+          },
+          "fix": [
+            {
+              "t": "建議改用 SYSTEM 執行（不綁密碼）：由系統管理員在安裝目錄重新註冊。不帶 -IntervalMinutes 時使用專案預設（{{schedule}}）；若線上原本不是預設值，要帶上原本的數值。",
+              "c": "cd '{{jobroot}}'\n.\\deploy\\register_task.ps1 -RunAs \"SYSTEM\""
+            },
+            {
+              "t": "若必須用指定帳號，就用該帳號重新註冊（會要求輸入新密碼），並確認它讀得到 .env（必要時重跑 protect_env.ps1）。"
+            }
+          ],
+          "own": "infra",
+          "avoid": "重新註冊前先記下現有的頻率與單次上限（見「系統資料」），填錯會造成重複寫入或被略過。",
+          "verify": "手動啟動一輪，LastTaskResult 為 0。",
+          "ref": "ops-job-runnow"
+        }
+      ],
+      "esc": "重新註冊後仍然失敗：先執行「收集故障資料包」，再聯絡伺服器管理者與開發。"
+    },
+    {
+      "id": "job-running-long",
+      "title": "排程一直顯示「執行中」（0x41301）",
+      "symptom": "LastTaskResult 是 0x41301（工作正在執行），而且過了很久還沒有結束；日誌最後一行是很久以前，沒有摘要行。",
+      "kw": [
+        "0x41301",
+        "執行中",
+        "卡住",
+        "hang",
+        "elapsed",
+        "鎖定",
+        "逾時"
+      ],
+      "sev": "high",
+      "touch": [
+        "scheduler",
+        "job",
+        "db"
+      ],
+      "first": [
+        {
+          "t": "看狀態與日誌最後的紀錄，確認這一輪已經跑了多久。",
+          "c": "Get-ScheduledTask -TaskName '{{taskname}}' | Get-ScheduledTaskInfo | Select-Object LastRunTime, LastTaskResult, NextRunTime; Get-Content '{{logdir}}\\{{joblog}}' -Tail 30"
+        },
+        {
+          "t": "對照單次執行上限：{{timelimit}} 分鐘。已經遠超過就是卡住。"
+        }
+      ],
+      "causes": [
+        {
+          "id": "db-slow-lock",
+          "t": "資料庫鎖定或回應很慢，程式在等",
+          "p": "高",
+          "sig": "日誌最後一行停在連線或某個查詢；DBA 看得到對應的長時間查詢或鎖定。",
+          "chk": {
+            "t": "看日誌最後的紀錄與前幾輪的 elapsed 是否逐漸變長。",
+            "c": "Select-String -Path '{{logdir}}\\{{joblog}}' -Pattern 'errors=' | Select-Object -Last 10"
+          },
+          "fix": [
+            {
+              "t": "請 DBA 檢查資料庫端是否有鎖定或長時間查詢（資料庫端只讓 DBA 處理）。"
+            },
+            {
+              "t": "確定卡住之後，先收集故障資料包，再結束這一輪。",
+              "c": "Stop-ScheduledTask -TaskName '{{taskname}}'"
+            }
+          ],
+          "own": "dba",
+          "avoid": "結束程序之前先收集故障資料包，否則卡住的證據會消失。",
+          "verify": "State 回到 Ready，下一輪的摘要有 errors= 與 elapsed=。",
+          "ref": "ops-bundle"
+        },
+        {
+          "id": "net-hang",
+          "t": "網路或外部系統沒有回應",
+          "p": "中",
+          "sig": "日誌停在呼叫外部系統或資料庫的地方；selfcheck 連線逾時。",
+          "chk": {
+            "t": "測資料庫（或外部系統）主機的連接埠通不通。",
+            "c": "Test-NetConnection -ComputerName '<主機>' -Port <埠號>"
+          },
+          "fix": [
+            {
+              "t": "通不了就找伺服器管理者與對方系統的窗口；通了但程式還是卡住，交給開發。"
+            }
+          ],
+          "own": "infra",
+          "verify": "連接埠測試通過，下一輪能正常結束。"
+        },
+        {
+          "id": "program-hang",
+          "t": "程式本身卡住（無窮迴圈、等待一個永遠不會來的東西）",
+          "p": "低",
+          "sig": "資料庫與網路都正常，但同一個地方反覆卡住。",
+          "chk": {
+            "t": "收集故障資料包，記下卡住時日誌的最後一行。"
+          },
+          "fix": [
+            {
+              "t": "把資料包與日誌最後一行交給開發，並說明卡住的頻率。"
+            }
+          ],
+          "own": "dev",
+          "ref": "ops-bundle"
+        }
+      ],
+      "esc": "以上都不符合：先執行「收集故障資料包」，再聯絡開發。"
+    },
+    {
+      "id": "job-terminated",
+      "title": "排程上次結果是 0x41306（被終止）",
+      "symptom": "LastTaskResult 是 0x41306：這一輪被排程器終止——可能是手動結束，也可能是超過單次執行上限。日誌在中途斷掉，沒有摘要行。",
+      "kw": [
+        "0x41306",
+        "被終止",
+        "超過上限",
+        "ExecutionTimeLimit",
+        "elapsed",
+        "逾時"
+      ],
+      "sev": "mid",
+      "touch": [
+        "scheduler",
+        "job"
+      ],
+      "first": [
+        {
+          "t": "看最近幾輪的耗時（elapsed）是否越來越長。",
+          "c": "Select-String -Path '{{logdir}}\\{{joblog}}' -Pattern 'errors=' | Select-Object -Last 10"
+        }
+      ],
+      "causes": [
+        {
+          "id": "time-limit",
+          "t": "超過單次執行上限（{{timelimit}} 分鐘），被排程器終止",
+          "p": "高",
+          "sig": "最近幾輪的 elapsed 逐漸變長，直到被終止；日誌在中途斷掉。",
+          "chk": {
+            "t": "比對最近幾輪的 elapsed 與單次上限。",
+            "c": "Select-String -Path '{{logdir}}\\{{joblog}}' -Pattern 'errors=' | Select-Object -Last 10"
+          },
+          "fix": [
+            {
+              "t": "把前幾輪的 elapsed 與資料量變化交給開發與 DBA，找出變慢的原因（資料量變大、查詢變慢、鎖定）。"
+            },
+            {
+              "t": "上限需要調整時由開發重新註冊排程；單次上限必須小於執行間隔（{{schedule}}）。"
+            }
+          ],
+          "own": "dev",
+          "avoid": "不要把單次上限調到大於或等於執行間隔——卡住的程序會拖累下一輪（register_task.ps1 也會拒絕這樣的設定）。",
+          "verify": "後續幾輪的 elapsed 回到正常範圍，LastTaskResult 為 0。"
+        },
+        {
+          "id": "manual-stop",
+          "t": "有人手動結束了這一輪（維護或更新期間）",
+          "p": "中",
+          "sig": "時間點剛好是維護或更新作業；問同事有沒有人結束過。",
+          "chk": {
+            "t": "詢問當時做維護的人，並確認日誌中斷的時間與維護時間吻合。"
+          },
+          "fix": [
+            {
+              "t": "確認下一輪正常即可；被中斷的那一輪若寫到一半，請開發確認有沒有需要補跑或清理。"
+            }
+          ],
+          "own": "self",
+          "verify": "下一輪 LastTaskResult 為 0，資料連續。"
+        }
+      ],
+      "esc": "反覆被終止而且 elapsed 正常：先執行「收集故障資料包」，再聯絡開發。"
+    },
+    {
+      "id": "job-exe-blocked",
+      "title": "排程有觸發但程式沒有啟動：日誌完全沒有新紀錄",
+      "symptom": "排程的 LastRunTime 有更新，但日誌沒有任何新紀錄，LastTaskResult 常是陌生的代碼。程式在啟動之前就被擋住了；常發生在剛更新、剛複製檔案，或防毒掃描之後。",
+      "kw": [
+        "被封鎖",
+        "Unblock-File",
+        "防毒",
+        "隔離",
+        "VCRUNTIME140.dll",
+        "exe 不見",
+        "沒有日誌",
+        "無法啟動"
+      ],
+      "sev": "high",
+      "touch": [
+        "scheduler",
+        "job"
+      ],
+      "first": [
+        {
+          "t": "確認 exe 還在，並能自己印出版本。",
+          "c": "Test-Path '{{jobexe}}'\n& '{{jobexe}}' --version"
+        }
+      ],
+      "causes": [
+        {
+          "id": "blocked",
+          "t": "檔案被標記為「從網路下載」而被 Windows 封鎖",
+          "p": "中",
+          "sig": "執行時出現安全性警告或被擋；剛複製或解壓縮新版本之後才發生。",
+          "chk": {
+            "t": "看 exe 有沒有封鎖標記（有輸出就是被標記了）。",
+            "c": "Get-Item '{{jobexe}}' -Stream Zone.Identifier -ErrorAction SilentlyContinue"
+          },
+          "fix": [
+            {
+              "t": "解除安裝目錄底下所有檔案的封鎖。",
+              "c": "Get-ChildItem -Recurse '{{jobroot}}' | Unblock-File"
+            }
+          ],
+          "own": "self",
+          "verify": "--version 能印出版本；手動啟動一輪後 LastTaskResult 為 0。",
+          "ref": "ops-job-runnow"
+        },
+        {
+          "id": "antivirus",
+          "t": "防毒軟體把 exe 隔離或刪除（Nuitka 編譯出來的檔案常被誤判）",
+          "p": "中",
+          "sig": "Test-Path 回 False，或 app\\ 底下的檔案少了；防毒軟體的日誌有紀錄。",
+          "chk": {
+            "t": "確認 exe 與 app 資料夾是否完整。",
+            "c": "Test-Path '{{jobexe}}'; (Get-ChildItem '{{jobroot}}\\app' -ErrorAction SilentlyContinue | Measure-Object).Count"
+          },
+          "fix": [
+            {
+              "t": "請資安或伺服器管理者從隔離區還原，並把 {{jobroot}}\\app\\ 加入防毒排除；檔案已被刪除時，依部署說明重新安裝同一版的安裝包。"
+            }
+          ],
+          "own": "infra",
+          "avoid": "不要自己停掉防毒或關閉防護。",
+          "verify": "--version 能印出版本；下一輪起日誌恢復。"
+        },
+        {
+          "id": "vcruntime",
+          "t": "缺少 Visual C++ 執行階段（找不到 VCRUNTIME140.dll）",
+          "p": "低",
+          "sig": "執行 exe 時出現找不到 VCRUNTIME140.dll 的錯誤；通常發生在換了新主機之後。",
+          "chk": {
+            "t": "直接執行 exe 看錯誤訊息。",
+            "c": "& '{{jobexe}}' --version"
+          },
+          "fix": [
+            {
+              "t": "請伺服器管理者安裝 Visual C++ 2015-2022 Redistributable (x64)。"
+            }
+          ],
+          "own": "infra",
+          "verify": "--version 能印出版本。"
+        }
+      ],
+      "esc": "以上都不符合：先執行「收集故障資料包」，再聯絡開發。"
+    },
+    {
+      "id": "job-db-connect",
+      "when": [
+        "job-db"
+      ],
+      "title": "資料庫連不上或登入失敗（{{jobdb}}）",
+      "symptom": "日誌或 selfcheck 顯示資料庫連線失敗、登入失敗或逾時，整輪以結束碼 2 結束。常發生在換密碼、資料庫搬遷或網路異動之後。",
+      "kw": [
+        "連線",
+        "登入失敗",
+        "密碼",
+        "逾時",
+        "ODBC",
+        "錯誤 53",
+        "SQL Server",
+        "Oracle",
+        "資料庫",
+        "selfcheck"
+      ],
+      "sev": "high",
+      "touch": [
+        "job",
+        "db",
+        "shared"
+      ],
+      "first": [
+        {
+          "t": "跑自我檢查，看資料庫那一段的結果（唯讀）。",
+          "c": "& '{{jobexe}}' selfcheck --db"
+        },
+        {
+          "t": "看 .env 裡資料庫主機的設定值（只看這一項，不會顯示密碼）。",
+          "c": "Select-String -Path '{{configfile}}' -Pattern '^{{jobdbkey}}='"
+        }
+      ],
+      "causes": [
+        {
+          "id": "credential",
+          "t": "帳號或密碼不對（密碼剛換過、帳號被停用或被鎖）",
+          "p": "高",
+          "sig": "selfcheck 資料庫項目 [FAIL]，訊息是登入失敗；最近 DBA 換過密碼或清理過帳號。",
+          "chk": {
+            "t": "請 DBA 確認這個資料庫帳號還有效，並確認最近是否換過密碼（程式不會自己得知新密碼）。"
+          },
+          "fix": [
+            {
+              "t": "DBA 確認帳號有效、給了新密碼之後，用系統管理員身分編輯 .env 更新密碼（不要貼到聊天或工單）。下一輪就會生效。",
+              "c": "notepad '{{configfile}}'"
+            }
+          ],
+          "own": "dba",
+          "avoid": "不要改成權限更大的帳號（例如 sa 或 DBA 帳號）讓它能跑。",
+          "verify": "selfcheck --db 的資料庫項目 [ OK ]；下一輪 LastTaskResult 為 0。"
+        },
+        {
+          "id": "host-format",
+          "t": "主機的寫法錯誤（SQL Server 的埠號要用逗號，不是冒號）",
+          "p": "中",
+          "sig": "訊息說 {{jobdbkey}} 格式錯誤，或 ODBC 回報找不到主機（錯誤 53）；通常發生在剛改過 .env 之後。SQL Server 的寫法是「主機」「主機,埠號」或「主機\\執行個體」；Oracle 的連線字串才是「主機:埠/服務名稱」。",
+          "chk": {
+            "t": "看 .env 裡主機項目的寫法（上一頁的第二個指令）。"
+          },
+          "fix": [
+            {
+              "t": "改成正確的寫法後存檔，下一輪生效。",
+              "c": "notepad '{{configfile}}'"
+            }
+          ],
+          "own": "self",
+          "verify": "selfcheck --db 的資料庫項目 [ OK ]。"
+        },
+        {
+          "id": "network",
+          "t": "網路、防火牆或資料庫主機本身的問題",
+          "p": "中",
+          "sig": "密碼沒換、寫法正確，但連線逾時或被拒；其他系統也連不上同一台資料庫。",
+          "chk": {
+            "t": "測資料庫主機的連接埠通不通（主機與埠號依 .env 的設定）。",
+            "c": "Test-NetConnection -ComputerName '<資料庫主機>' -Port <埠號>"
+          },
+          "fix": [
+            {
+              "t": "不通：把測試結果交給伺服器管理者與 DBA 確認防火牆、路由與資料庫主機狀態。"
+            }
+          ],
+          "own": "infra",
+          "verify": "連接埠測試通過，selfcheck --db 全部 [ OK ]。"
+        },
+        {
+          "id": "odbc",
+          "t": "伺服器上沒有（或不符的）ODBC 驅動程式（只適用 SQL Server）",
+          "p": "低",
+          "sig": "selfcheck 的驅動項目 [FAIL]；.env 的 {{envprefix}}_SQL_DRIVER 指到一個沒有安裝的名稱。",
+          "chk": {
+            "t": "列出已安裝的 SQL Server ODBC 驅動。",
+            "c": "Get-OdbcDriver | Where-Object Name -like '*SQL Server*' | Select-Object Name"
+          },
+          "fix": [
+            {
+              "t": "請伺服器管理者安裝對應的 ODBC Driver（安裝包的 prereq 資料夾通常附有安裝檔）；或把 .env 的 {{envprefix}}_SQL_DRIVER 註解掉，讓程式自動挑選最新的。"
+            }
+          ],
+          "own": "infra",
+          "verify": "selfcheck --db 的驅動與連線項目都是 [ OK ]。"
+        }
+      ],
+      "esc": "以上都不符合：先執行「收集故障資料包」，再聯絡 DBA 與開發。"
+    },
+    {
+      "id": "job-selfcheck-warn",
+      "title": "selfcheck 出現 [WARN] 或 [FAIL]",
+      "symptom": "跑 selfcheck（或 selfcheck --db）時，有些項目是 [WARN]（警告）或 [FAIL]（失敗），例如時間差、設定值、套件載入。",
+      "kw": [
+        "selfcheck",
+        "WARN",
+        "FAIL",
+        "時間差",
+        "w32tm",
+        "時間同步",
+        "套件",
+        "設定值警告"
+      ],
+      "sev": "mid",
+      "touch": [
+        "job",
+        "shared"
+      ],
+      "first": [
+        {
+          "t": "完整跑一次，記下每個 [WARN] 與 [FAIL] 那一行（唯讀、不寫入）。",
+          "c": "& '{{jobexe}}' selfcheck --db"
+        }
+      ],
+      "causes": [
+        {
+          "id": "time-skew",
+          "t": "這台主機與資料庫的時間差太大（警告）",
+          "p": "中",
+          "sig": "[WARN] 訊息提到時間差；排程的時間點與資料的時間對不上。",
+          "chk": {
+            "t": "看主機的時間同步狀態。",
+            "c": "w32tm /query /status"
+          },
+          "fix": [
+            {
+              "t": "由系統管理員強制同步時間；仍然差很多就請伺服器管理者確認網域時間同步。",
+              "c": "w32tm /resync"
+            }
+          ],
+          "own": "infra",
+          "verify": "再跑一次 selfcheck --db，時間差的警告消失。"
+        },
+        {
+          "id": "copied-config",
+          "t": ".env 沿用了開發主機的值（設定值警告）",
+          "p": "中",
+          "sig": "[WARN] 指出某個設定值不像正式值（例如時點對齊參數、日誌資料夾被設成開發用的路徑）。",
+          "chk": {
+            "t": "對照「目錄與設定」章節的項目表，確認 [WARN] 指的項目該填什麼。"
+          },
+          "fix": [
+            {
+              "t": "用系統管理員身分編輯 .env 改成正式值；日誌資料夾在正式主機通常不設，使用預設的 ProgramData 位置。",
+              "c": "notepad '{{configfile}}'"
+            }
+          ],
+          "own": "self",
+          "verify": "selfcheck 的警告消失。"
+        },
+        {
+          "id": "package-fail",
+          "t": "套件載入失敗（編譯版漏帶相依）",
+          "p": "低",
+          "sig": "「套件」那一段有 [FAIL]，程式在正式主機載入不了某個模組；開發主機上用原始碼跑是正常的。",
+          "chk": {
+            "t": "記下 [FAIL] 的套件名稱與 --version 的輸出。",
+            "c": "& '{{jobexe}}' --version"
+          },
+          "fix": [
+            {
+              "t": "這是建置的問題，交給開發重新建置並提供新的安裝包；更新方式見「更新程式版本」。"
+            }
+          ],
+          "own": "dev",
+          "avoid": "不要在伺服器上手動補裝 Python 套件——編譯後的程式不讀它。",
+          "verify": "新版的 selfcheck 全部 [ OK ]。",
+          "ref": "ops-job-upgrade"
+        }
+      ],
+      "esc": "[FAIL] 無法依上面處理：先執行「收集故障資料包」，再聯絡開發。"
+    },
+    {
+      "id": "job-data-dup",
+      "title": "資料忽新忽舊或重複寫入",
+      "symptom": "目的資料表的值在新舊之間來回跳動，或同一批資料被寫了兩次；日誌看起來卻一切正常。",
+      "kw": [
+        "忽新忽舊",
+        "重複寫入",
+        "重複",
+        "雙重",
+        "兩邊寫入",
+        "跳動",
+        "舊做法"
+      ],
+      "sev": "high",
+      "touch": [
+        "job",
+        "db",
+        "scheduler"
+      ],
+      "first": [
+        {
+          "t": "先確認這台主機上是不是只有一個排程在跑這支程式。",
+          "c": "Get-ScheduledTask | Where-Object { $_.Actions.Execute -like '*{{app}}*' } | Select-Object TaskName, State"
+        }
+      ],
+      "causes": [
+        {
+          "id": "dev-host",
+          "t": "開發主機（或測試機）也在執行 run，指向同一個資料庫",
+          "p": "高",
+          "sig": "資料在兩個版本或兩個時間點之間跳動；日誌看不出問題，因為每一邊都是各自成功。",
+          "chk": {
+            "t": "請開發確認：開發主機、測試機有沒有排程或手動在執行 run，連的是不是同一個資料庫。"
+          },
+          "fix": [
+            {
+              "t": "請開發立刻停止其他主機上的 run。確認後再檢查資料有沒有需要修正。"
+            }
+          ],
+          "own": "dev",
+          "avoid": "不要只停正式主機的排程——那樣是把正確的那邊停了。",
+          "verify": "停止其他寫入者後，目的資料不再跳動。"
+        },
+        {
+          "id": "old-writer",
+          "t": "舊做法沒有排除同一批資料（切換上線時沒做完）",
+          "p": "中",
+          "sig": "新做法上線之後才開始出現；舊的程式、預存程序或排程還在寫同一張表。",
+          "chk": {
+            "t": "依專案的切換文件，確認舊做法有沒有設定排除這批資料。"
+          },
+          "fix": [
+            {
+              "t": "找開發依切換文件把舊做法排除；排除之前先停用排程避免繼續寫錯（見「暫停／恢復排程」）。"
+            }
+          ],
+          "own": "dev",
+          "verify": "只剩一個寫入者，資料連續。",
+          "ref": "ops-job-pause"
+        },
+        {
+          "id": "dup-task",
+          "t": "同一台主機註冊了兩個排程",
+          "p": "低",
+          "sig": "第一步的清單出現兩個以上指向同一支程式的排程。",
+          "chk": {
+            "t": "看第一步的清單，並對照「系統資料」的正式排程名稱 {{taskname}}。"
+          },
+          "fix": [
+            {
+              "t": "保留正式的那一個，其餘的先停用，再請系統管理員確認後移除。",
+              "c": "Disable-ScheduledTask -TaskName '<多出來的排程名稱>'"
+            }
+          ],
+          "own": "infra",
+          "verify": "只有一個排程在執行。"
+        }
+      ],
+      "esc": "原因不明：先停用排程止血（見「暫停／恢復排程」），再執行「收集故障資料包」並聯絡開發。"
+    },
+    {
+      "id": "job-zero-rows",
+      "title": "每一輪都成功，但資料沒有進去（寫入 0 列）",
+      "symptom": "LastTaskResult 是 0、日誌 errors=0，可是目的資料表沒有新資料；摘要裡寫入的筆數是 0。",
+      "kw": [
+        "0 列",
+        "沒有寫入",
+        "沒有資料",
+        "目的表",
+        "預建",
+        "dryrun",
+        "寫入 0"
+      ],
+      "sev": "mid",
+      "touch": [
+        "job",
+        "db",
+        "scheduler"
+      ],
+      "first": [
+        {
+          "t": "看最近幾輪的摘要，確認是不是真的每輪都寫入 0。",
+          "c": "Select-String -Path '{{logdir}}\\{{joblog}}' -Pattern 'errors=' | Select-Object -Last 10"
+        },
+        {
+          "t": "看排程執行的參數是不是 run（dryrun 不會寫資料庫）。",
+          "c": "(Get-ScheduledTask -TaskName '{{taskname}}').Actions | Format-List Execute, Arguments"
+        }
+      ],
+      "causes": [
+        {
+          "id": "wrong-argument",
+          "t": "排程的參數不是 run（例如被改成 dryrun）",
+          "p": "中",
+          "sig": "上一步看到的 Arguments 不是 run；日誌的 dryrun 資料夾一直有新的 CSV。",
+          "chk": {
+            "t": "看 Arguments 與日誌資料夾的 dryrun 子資料夾。",
+            "c": "(Get-ScheduledTask -TaskName '{{taskname}}').Actions | Format-List Arguments; Get-ChildItem '{{logdir}}\\dryrun' -ErrorAction SilentlyContinue | Select-Object -Last 3 Name, LastWriteTime"
+          },
+          "fix": [
+            {
+              "t": "請系統管理員用正確的參數重新註冊排程（不帶 -Arguments 時預設就是 run）。",
+              "c": "cd '{{jobroot}}'\n.\\deploy\\register_task.ps1 -RunAs \"SYSTEM\""
+            }
+          ],
+          "own": "infra",
+          "avoid": "重新註冊前先記下現有的頻率與單次上限（見「系統資料」）。",
+          "verify": "Arguments 是 run；下一輪的摘要有寫入筆數。"
+        },
+        {
+          "id": "not-seeded",
+          "t": "目的資料表沒有預建資料（或鍵值對不上）",
+          "p": "高",
+          "sig": "新上線或換了資料表之後才出現；來源有資料，目的表卻沒有任何一列被更新。",
+          "chk": {
+            "t": "請 DBA 或開發確認目的資料表是否依安裝包的 sql\\ 腳本預建過，以及鍵值是否對得上。"
+          },
+          "fix": [
+            {
+              "t": "依專案 sql\\ 資料夾的腳本預建；由 DBA 或開發執行，不要自己在正式資料庫上手寫資料。"
+            }
+          ],
+          "own": "dba",
+          "verify": "預建之後下一輪的寫入筆數不為 0。"
+        },
+        {
+          "id": "source-empty",
+          "t": "來源端這個時段本來就沒有新資料（正常）",
+          "p": "中",
+          "sig": "來源端同一時段也沒有資料；業務上就不會有。",
+          "chk": {
+            "t": "向業務窗口確認這個時段是否本來就沒有資料。"
+          },
+          "fix": [
+            {
+              "t": "確認是正常的就不用處理，並把這個情況補進「系統做什麼」的說明，避免下次再誤判。"
+            }
+          ],
+          "own": "biz",
+          "verify": "業務窗口確認無誤。"
+        }
+      ],
+      "esc": "以上都不符合：先執行「收集故障資料包」，再聯絡開發。"
+    },
+    {
+      "id": "job-late",
+      "title": "資料比下游期待的晚，或日誌出現逾時警告",
+      "symptom": "下游系統抱怨資料晚到；日誌出現「超過時間預算」之類的警告，或摘要的 elapsed 比平常長很多。",
+      "kw": [
+        "太慢",
+        "逾時",
+        "晚到",
+        "時間預算",
+        "TIME_BUDGET",
+        "elapsed",
+        "延遲"
+      ],
+      "sev": "mid",
+      "touch": [
+        "job",
+        "scheduler",
+        "db"
+      ],
+      "first": [
+        {
+          "t": "看最近幾輪的耗時變化。",
+          "c": "Select-String -Path '{{logdir}}\\{{joblog}}' -Pattern 'errors=' | Select-Object -Last 10"
+        },
+        {
+          "t": "搜尋日誌裡的警告。",
+          "c": "Select-String -Path '{{logdir}}\\{{joblog}}' -Pattern 'WARN' | Select-Object -Last 10"
+        }
+      ],
+      "causes": [
+        {
+          "id": "slow-run",
+          "t": "一輪跑太久（資料量變大或資料庫變慢）",
+          "p": "高",
+          "sig": "elapsed 逐漸變長或突然變長；DBA 觀察到資料庫忙碌。",
+          "chk": {
+            "t": "比對最近幾輪的 elapsed 與時間預算（{{envprefix}}_TIME_BUDGET_SEC）。",
+            "c": "Select-String -Path '{{logdir}}\\{{joblog}}' -Pattern 'errors=' | Select-Object -Last 10"
+          },
+          "fix": [
+            {
+              "t": "把 elapsed 的變化與時間點交給開發與 DBA，查是資料量、查詢還是鎖定造成。"
+            }
+          ],
+          "own": "dev",
+          "verify": "elapsed 回到正常範圍。"
+        },
+        {
+          "id": "schedule-mismatch",
+          "t": "排程的時間點與下游讀取的時間不一致",
+          "p": "中",
+          "sig": "每一輪都準時完成，但下游總是在資料寫入之前讀取。目前的排程是：{{schedule}}。",
+          "chk": {
+            "t": "看排程的實際觸發時間，與下游系統讀取的時間比對。",
+            "c": "Get-ScheduledTask -TaskName '{{taskname}}' | Get-ScheduledTaskInfo | Select-Object LastRunTime, LastTaskResult, NextRunTime"
+          },
+          "fix": [
+            {
+              "t": "確認業務上資料應該在什麼時間前到位，再請開發評估調整排程時間；不要自己改排程。"
+            }
+          ],
+          "own": "dev",
+          "avoid": "不要自己用 -IntervalMinutes 或 -At 重新註冊來試時間——頻率錯誤會造成重複寫入或被略過。",
+          "verify": "下游讀取時，資料已經到位。"
+        }
+      ],
+      "esc": "以上都不符合：先執行「收集故障資料包」，再聯絡開發。"
+    },
+    {
+      "id": "job-missed",
+      "title": "停機或停用期間的資料缺了",
+      "symptom": "主機停機、排程被停用或程式失敗一段時間之後，那段時間的資料是空的或有缺漏；恢復之後新的資料正常，但缺口還在。",
+      "kw": [
+        "缺口",
+        "補跑",
+        "補資料",
+        "停機",
+        "漏資料",
+        "錯過",
+        "--cycle",
+        "catch-up"
+      ],
+      "sev": "mid",
+      "touch": [
+        "job",
+        "scheduler"
+      ],
+      "first": [
+        {
+          "t": "先確定缺口的起訖時間（停機、停用或失敗的時間範圍）。"
+        },
+        {
+          "t": "確認這個程式有沒有支援補跑，以及參數格式。",
+          "c": "& '{{jobexe}}' run --help"
+        }
+      ],
+      "causes": [
+        {
+          "id": "no-auto-catchup",
+          "t": "排程器不會自動補跑錯過的時間",
+          "p": "高",
+          "sig": "缺口剛好落在停機、停用或失敗的期間；恢復之後只有新的時段有資料。",
+          "chk": {
+            "t": "和業務與下游窗口確認缺了哪些時段，以及下游是否已經讀取過那些時點。"
+          },
+          "fix": [
+            {
+              "t": "若程式支援 --cycle：由開發或知道業務規則的人決定要補哪些時段，再一個一個補跑（見「補跑」）。"
+            },
+            {
+              "t": "下游已經讀取過的時點需要另外處理，不能直接重寫，補之前要先和下游窗口確認。"
+            }
+          ],
+          "own": "dev",
+          "avoid": "不要自己猜時段補跑，也不要重複補同一段——可能造成重複寫入。",
+          "verify": "補跑的日誌摘要 errors=0，目的資料表在該時段有資料，下游確認無誤。",
+          "ref": "ops-job-catchup"
+        }
+      ],
+      "esc": "程式不支援補跑，或不確定怎麼補：聯絡開發與業務窗口，不要自己動資料。"
+    },
+    {
+      "id": "job-no-log",
+      "title": "找不到日誌，或日誌沒有新紀錄",
+      "symptom": "想看日誌卻找不到檔案，或檔案存在但最近沒有新的內容。",
+      "kw": [
+        "找不到日誌",
+        "沒有日誌",
+        "ProgramData",
+        "LOG_DIR",
+        "磁碟滿",
+        "日誌位置"
+      ],
+      "sev": "mid",
+      "touch": [
+        "job",
+        "shared"
+      ],
+      "first": [
+        {
+          "t": "看預設日誌資料夾與 .env 有沒有改過日誌位置。",
+          "c": "Get-ChildItem '{{logdir}}' -ErrorAction SilentlyContinue | Select-Object Name, LastWriteTime, Length; Select-String -Path '{{configfile}}' -Pattern '^{{envprefix}}_LOG_DIR='"
+        }
+      ],
+      "causes": [
+        {
+          "id": "other-path",
+          "t": "日誌在別的位置（預設是 C:\\ProgramData\\<系統名>\\logs，或 .env 設定了 {{envprefix}}_LOG_DIR）",
+          "p": "高",
+          "sig": "排程有跑，但在你找的資料夾看不到檔案；第一步的第二個指令有輸出，表示日誌位置被改過。",
+          "chk": {
+            "t": "到上一步查到的位置找。預設的日誌檔名是 {{joblog}}，每天輪替，保留 90 天。"
+          },
+          "fix": [
+            {
+              "t": "照 .env 指定的位置看日誌；正式主機通常不應該設定 LOG_DIR，改回預設位置要由開發確認。"
+            }
+          ],
+          "own": "self",
+          "verify": "找得到最新的日誌檔，內容有最近一輪的摘要。"
+        },
+        {
+          "id": "disk-full",
+          "t": "磁碟滿了，日誌寫不進去",
+          "p": "中",
+          "sig": "資料夾存在，但沒有新的內容；放日誌的磁碟剩餘空間是 0。",
+          "chk": {
+            "t": "看磁碟空間。",
+            "c": "Get-PSDrive -PSProvider FileSystem | Select-Object Name, Used, Free"
+          },
+          "fix": [
+            {
+              "t": "通知伺服器管理者清理空間。不要自己刪除系統或其他系統的檔案。"
+            }
+          ],
+          "own": "infra",
+          "verify": "有可用空間，下一輪日誌恢復寫入。"
+        }
+      ],
+      "esc": "以上都不符合：先執行「收集故障資料包」，再聯絡開發。"
+    }
+  ],
+  "routine": [
+    {
+      "id": "r-task",
+      "title": "排程在跑，而且最近一次成功",
+      "cmd": "$t = Get-ScheduledTask -TaskName '{{taskname}}'; $t.State; $t | Get-ScheduledTaskInfo | Select-Object LastRunTime, LastTaskResult, NextRunTime",
+      "expect": "State 是 Ready（跑的當下是 Running）；LastTaskResult 是 0；LastRunTime 在最近一個週期內（{{schedule}}）；NextRunTime 有值。"
+    },
+    {
+      "id": "r-job-log",
+      "title": "日誌每一輪的摘要",
+      "cmd": "Select-String -Path '{{logdir}}\\{{joblog}}' -Pattern 'errors=' | Select-Object -Last 10",
+      "expect": "最近的摘要行是 errors=0，elapsed 遠小於單次上限（{{timelimit}} 分鐘）；日誌裡沒有最近一天內的 ERROR。"
+    },
+    {
+      "id": "r-job-selfcheck",
+      "title": "自我檢查（接手時做一次，之後有異動再做）",
+      "cmd": "& '{{jobexe}}' selfcheck --db",
+      "expect": "全部 [ OK ]。[WARN] 看說明（例如時間差），任何 [FAIL] 見「疑難排除」。唯讀、不寫入資料；需要用系統管理員身分的 PowerShell。"
+    }
+  ],
+  "ops": [
+    {
+      "id": "ops-job-pause",
+      "title": "暫停與恢復排程",
+      "use": "要換資料庫密碼、避免與其他寫入者重複寫入、調查問題時不想再多跑幾輪，或準備更新版本。",
+      "steps": [
+        {
+          "t": "停用排程。這不會結束正在跑的那一輪。",
+          "c": "Disable-ScheduledTask -TaskName '{{taskname}}'"
+        },
+        {
+          "t": "確認狀態是 Disabled，而且沒有一輪正在跑。",
+          "c": "(Get-ScheduledTask -TaskName '{{taskname}}').State"
+        },
+        {
+          "t": "維護完成之後恢復。",
+          "c": "Enable-ScheduledTask -TaskName '{{taskname}}'"
+        }
+      ],
+      "risk": "中：停用期間資料不會更新，而且錯過的時段不會自動補。記下停用的起訖時間，恢復後評估要不要補跑（見「補跑」）。忘了恢復是最常見的事故。",
+      "verify": "停用後 State 是 Disabled；恢復後 State 是 Ready、NextRunTime 有值，下一輪起 LastTaskResult 為 0。"
+    },
+    {
+      "id": "ops-job-runnow",
+      "title": "立即執行一輪",
+      "use": "修好問題之後想立刻確認，不想等下一輪；或驗證換過設定的結果。",
+      "steps": [
+        {
+          "t": "先確認目前沒有一輪正在跑（State 不是 Running）。",
+          "c": "(Get-ScheduledTask -TaskName '{{taskname}}').State"
+        },
+        {
+          "t": "用排程的帳號與設定啟動一輪。它和排程自己跑的完全一樣，所以會真的寫入資料。",
+          "c": "Start-ScheduledTask -TaskName '{{taskname}}'"
+        },
+        {
+          "t": "等它跑完，看結果與日誌的摘要。",
+          "c": "Get-ScheduledTask -TaskName '{{taskname}}' | Get-ScheduledTaskInfo | Select-Object LastRunTime, LastTaskResult, NextRunTime; Select-String -Path '{{logdir}}\\{{joblog}}' -Pattern 'errors=' | Select-Object -Last 1"
+        }
+      ],
+      "risk": "中：會真的寫入資料。已知有重複寫入的疑慮（資料忽新忽舊）時，先處理那個問題再執行。",
+      "verify": "LastTaskResult 是 0；日誌新增一行 errors=0 的摘要。"
+    },
+    {
+      "id": "ops-job-dryrun",
+      "title": "唯讀試算一輪（dryrun）",
+      "use": "想確認程式能連上資料庫、看這一輪「會」做什麼，但不要真的寫入。",
+      "steps": [
+        {
+          "t": "用系統管理員身分的 PowerShell 執行唯讀試算。結果輸出成 CSV，不寫入任何資料。",
+          "c": "& '{{jobexe}}' dryrun"
+        },
+        {
+          "t": "到日誌資料夾的 dryrun 子資料夾看輸出。",
+          "c": "Get-ChildItem '{{logdir}}\\dryrun' | Sort-Object LastWriteTime -Descending | Select-Object -First 3 Name, LastWriteTime"
+        }
+      ],
+      "risk": "低：不寫入資料。但 dryrun 正常不代表 run 一定能寫入——寫入才需要的權限、目的表是否預建，dryrun 看不出來。",
+      "verify": "命令結束碼是 0（執行 $LASTEXITCODE 查看），dryrun 資料夾出現新的 CSV。"
+    },
+    {
+      "id": "ops-job-catchup",
+      "title": "補跑指定時段",
+      "use": "停機、停用或失敗一段時間之後，要把那段時間缺的資料補回來。",
+      "steps": [
+        {
+          "t": "先確認這個程式有沒有支援補跑，以及參數的格式。",
+          "c": "& '{{jobexe}}' run --help"
+        },
+        {
+          "t": "和業務與下游窗口確認要補哪些時段，以及下游是否已經讀取過該時點；已讀取過的時點需要另外處理，不能直接重寫。"
+        },
+        {
+          "t": "一次補一個時段（時間格式依上一步的說明）。",
+          "c": "& '{{jobexe}}' run --cycle \"<時間>\""
+        },
+        {
+          "t": "看日誌摘要確認補跑成功，再補下一個時段。",
+          "c": "Select-String -Path '{{logdir}}\\{{joblog}}' -Pattern 'errors=' | Select-Object -Last 3"
+        }
+      ],
+      "risk": "高：會真的寫入資料，補錯時段可能覆寫或重複。沒有把握就先聯絡開發。",
+      "verify": "每次補跑的日誌摘要都是 errors=0，目的資料表在該時段有資料，下游確認無誤。"
+    },
+    {
+      "id": "ops-job-upgrade",
+      "title": "更新程式版本（換 exe）",
+      "use": "開發交付了新的安裝包要升級。安裝路徑不變，不需要重新註冊排程。",
+      "steps": [
+        {
+          "t": "核對安裝包：zip 與同名的 .sha256（SHA256 雜湊值）要一致。",
+          "c": "Get-FileHash '<安裝包 zip 路徑>' -Algorithm SHA256"
+        },
+        {
+          "t": "若這一版附有資料庫腳本（安裝包的 sql\\ 資料夾），先請 DBA 依開發的說明執行。"
+        },
+        {
+          "t": "停用排程，並確認沒有一輪正在跑。",
+          "c": "Disable-ScheduledTask -TaskName '{{taskname}}'\n(Get-ScheduledTask -TaskName '{{taskname}}').State"
+        },
+        {
+          "t": "備份目前的 app\\，再放入新版的 app\\，並解除封鎖。細節以開發提供的部署說明為準；備份的資料夾名稱請記下來，回退時要用。",
+          "c": "Rename-Item '{{jobroot}}\\app' 'app.bak-<日期>'\n# 把新版安裝包裡的 app\\ 複製到 {{jobroot}}\\app\nGet-ChildItem -Recurse '{{jobroot}}' | Unblock-File"
+        },
+        {
+          "t": "確認版本與環境（selfcheck 不寫入資料）。",
+          "c": "& '{{jobexe}}' --version\n& '{{jobexe}}' selfcheck --db"
+        },
+        {
+          "t": "恢復排程。",
+          "c": "Enable-ScheduledTask -TaskName '{{taskname}}'"
+        }
+      ],
+      "risk": "中：更新期間資料不會更新，也不會自動補。新版有問題時，先停用排程，再把 app.bak-<日期> 改回 app 就能回到舊版。",
+      "verify": "--version 是新版本；selfcheck 全部 [ OK ]；下一輪 LastTaskResult 為 0、errors=0。"
+    },
+    {
+      "id": "ops-job-rollback",
+      "title": "緊急回滾（切回舊做法）",
+      "use": "上線後發現新做法造成嚴重問題（寫錯資料、下游異常），要立刻回到舊的做法。",
+      "steps": [
+        {
+          "t": "先停用排程止血。",
+          "c": "Disable-ScheduledTask -TaskName '{{taskname}}'"
+        },
+        {
+          "t": "把資料切回舊做法：{{rollback}}"
+        },
+        {
+          "t": "確認舊做法的下一輪已經接手，而且資料連續。"
+        },
+        {
+          "t": "通知開發與值班人員，並保留故障資料包。"
+        }
+      ],
+      "risk": "高：兩邊同時寫入會造成資料忽新忽舊，所以一定要先停用排程再切回舊做法。切換的細節因專案而異，必須照專案的交付文件做；沒有文件就聯絡開發，不要自己猜。",
+      "verify": "排程是 Disabled；舊做法的下一輪資料到位；下游沒有缺口。"
+    }
+  ],
+  "dirs": [
+    {
+      "id": "d-jobroot",
+      "path": "{{jobroot}}",
+      "meaning": "安裝目錄（InstallDir）。排程的工作目錄；程式依此找到 .env。更新時只替換 app\\",
+      "rw": "部署時寫入",
+      "when": []
+    },
+    {
+      "id": "d-jobapp",
+      "path": "{{jobroot}}\\app\\",
+      "meaning": "Nuitka 打包出來的 exe 與 DLL（{{app}}.exe）。不要手動修改裡面的檔案；防毒誤判時要把這個資料夾加入排除",
+      "rw": "唯讀",
+      "when": []
+    },
+    {
+      "id": "d-jobdeploy",
+      "path": "{{jobroot}}\\deploy\\",
+      "meaning": "部署腳本：register_task.ps1（註冊排程）、protect_env.ps1（鎖 .env 權限）、preflight.ps1（上線前檢查）",
+      "rw": "唯讀",
+      "when": []
+    },
+    {
+      "id": "d-jobenv",
+      "path": "{{jobenv}}",
+      "meaning": "設定檔。含資料庫密碼，權限被鎖定為排程的執行帳號與管理員；環境變數的優先權高於它。改了之後下一輪生效，不用重啟",
+      "rw": "人工維護",
+      "when": []
+    },
+    {
+      "id": "d-jobsql",
+      "path": "{{jobroot}}\\sql\\",
+      "meaning": "給 DBA 的資料表預建與異動腳本（目的表要先預建才寫得進去）",
+      "rw": "唯讀",
+      "when": [
+        "job-db"
+      ]
+    },
+    {
+      "id": "d-joblogs",
+      "path": "{{logdir}}",
+      "meaning": "日誌（{{joblog}}），每天輪替、保留 90 天。預設在 ProgramData，可被 .env 的 {{envprefix}}_LOG_DIR 覆寫",
+      "rw": "程式寫入",
+      "when": []
+    },
+    {
+      "id": "d-jobdry",
+      "path": "{{logdir}}\\dryrun\\",
+      "meaning": "dryrun 試算輸出的 CSV（不寫入資料庫的試算結果）",
+      "rw": "程式寫入",
+      "when": []
+    }
+  ],
+  "flows": [
+    {
+      "id": "flow-job-run",
+      "title": "排程程式的一輪工作",
+      "summary": "排程程式不常駐：每次被排程叫醒，就做一輪、寫日誌、用結束碼回報，然後結束。成功與否看「上次執行結果」與日誌摘要。",
+      "steps": [
+        {
+          "from": "scheduler",
+          "to": "job",
+          "t": "到了排程時間，工作排程器以 {{runas}} 的身分啟動 `{{jobexe}} run`（工作目錄是安裝目錄）。上一輪還沒結束時，新的一輪會被略過，不會同時跑兩個。"
+        },
+        {
+          "from": "job",
+          "to": "jobfiles",
+          "t": "程式讀取 `{{configfile}}`（已設定的環境變數優先）。設定缺項或格式錯誤，就以結束碼 2 結束，並在日誌留下訊息。"
+        },
+        {
+          "from": "job",
+          "to": "jobdb",
+          "t": "連線 {{jobdb}}，讀取來源資料並做業務處理。業務內容由專案決定，見「系統做什麼」。",
+          "when": [
+            "job-db"
+          ]
+        },
+        {
+          "from": "job",
+          "to": "ext-source",
+          "t": "從外部系統取得資料、處理、再送到去處。業務內容由專案決定，見「系統做什麼」。",
+          "when": [
+            "ext"
+          ]
+        },
+        {
+          "from": "job",
+          "to": "jobdb",
+          "t": "把結果寫進目的資料表。注意 dryrun 不會寫入，只有 run 會。",
+          "when": [
+            "job-db"
+          ]
+        },
+        {
+          "from": "job",
+          "to": "jobfiles",
+          "t": "這一輪結束時，在 `{{logdir}}\\{{joblog}}` 寫一行摘要（含 `errors=` 與 `elapsed=`）；有失敗的項目另外寫 ERROR 行。"
+        },
+        {
+          "from": "job",
+          "to": "scheduler",
+          "t": "程式用結束碼回報：0 成功、1 部分失敗、2 整輪失敗。工作排程器把它記成「上次執行結果」（LastTaskResult）。錯過的時間不會自動補跑。"
+        }
+      ]
+    },
+    {
+      "id": "flow-job-release",
+      "title": "更新版本與緊急回滾",
+      "summary": "排程程式的更新只換 app\\ 資料夾，排程本身不用重建；緊急回滾則是停用排程、把資料切回舊做法。",
+      "steps": [
+        {
+          "from": "",
+          "to": "",
+          "t": "開發在建置機建置，產出安裝包（zip）與同名的 .sha256；交付時核對雜湊值。"
+        },
+        {
+          "from": "scheduler",
+          "to": "scheduler",
+          "t": "目標主機先停用排程（`Disable-ScheduledTask`），確認沒有一輪正在跑。"
+        },
+        {
+          "from": "job",
+          "to": "job",
+          "t": "備份 `app\\`，換上新版，解除封鎖；用 `selfcheck --db` 確認新版與環境，再恢復排程。"
+        },
+        {
+          "from": "scheduler",
+          "to": "job",
+          "t": "下一輪由新版執行；第一小時要看 LastTaskResult 是 0、日誌 errors=0、資料連續。"
+        },
+        {
+          "from": "scheduler",
+          "to": "scheduler",
+          "t": "緊急回滾：先停用排程，再把資料切回舊做法（細節依專案的交付文件，見「緊急操作」），確認舊做法的下一輪已經接手。"
+        }
+      ]
+    }
+  ],
+  "checklist": [
+    {
+      "group": "權限與進得去",
+      "items": [
+        {
+          "id": "c-job-rdp",
+          "t": "我可以遠端登入這台伺服器，並且能用系統管理員身分開啟 PowerShell 與工作排程器（taskschd.msc）",
+          "when": []
+        },
+        {
+          "id": "c-job-pkg",
+          "t": "我知道安裝包（zip 與 .sha256）存在哪裡，必要時能重新安裝或把 exe 回退到上一版",
+          "when": []
+        }
+      ]
+    },
+    {
+      "group": "我看得懂系統",
+      "items": [
+        {
+          "id": "c-job-flow",
+          "t": "我說得出排程多久跑一次、一輪做什麼，以及結束碼 0、1、2 與 LastTaskResult 的意思",
+          "when": []
+        },
+        {
+          "id": "c-job-env",
+          "t": "我知道 .env 的權限被鎖定，只有執行帳號與管理員能讀，改了之後下一輪才生效",
+          "when": []
+        }
+      ]
+    },
+    {
+      "group": "我會做日常與緊急操作",
+      "items": [
+        {
+          "id": "c-job-pause",
+          "t": "我會暫停與恢復排程，並知道暫停期間錯過的時段不會自動補",
+          "when": []
+        },
+        {
+          "id": "c-job-selfcheck",
+          "t": "我跑過 selfcheck --db 與 dryrun，知道 dryrun 不會寫入資料庫",
+          "when": []
+        },
+        {
+          "id": "c-job-rollback",
+          "t": "我讀過「緊急回滾」，知道要先停用排程再切回舊做法，並且找得到專案的切換文件",
+          "when": []
+        }
+      ]
+    }
+  ]
+}
