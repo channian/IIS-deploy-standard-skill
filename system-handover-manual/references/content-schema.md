@@ -24,6 +24,9 @@
 | `ops` | 清單或 `{add,override,remove}` | 緊急操作 |
 | `checklist` | `{add:[…]}` 或清單 | 接手檢核表（群組） |
 | `endpoints` | `{override,add}` | 網站端點的說明 |
+| `identity` | 物件 | 「系統資料」表的列：`{"欄位名": "值"}` 覆寫或新增，值 `null` 移除。沒有 `deployment.json` 的專案（例如自行封裝的 WinSW 服務）用它補版本、型態、部署方式 |
+| `dirs` | 清單 | 「目錄與設定」的目錄列，每項 `{path, meaning, rw}`，接在內建目錄後面（不依部署標準目錄結構的專案用） |
+| `quick` | 清單或 `{add}` | 總覽的「三步快速判斷」：清單整個取代，`add` 接在後面；每項 `{t, c, why}` |
 | `sample`、`sampleNote` | 布林、字串 | 標示為範例手冊（正式手冊不要用） |
 
 ## overview

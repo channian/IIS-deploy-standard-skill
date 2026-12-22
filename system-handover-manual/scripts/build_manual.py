@@ -408,6 +408,9 @@ def build_model(facts, content):
     # 目錄、環境變數
     dirs = [ctx.walk({"path": d["path"], "meaning": d["meaning"], "rw": d["rw"]}) for d in ops_kb.get("dirs", []) if cond_ok(d.get("when"), mods)]
     injected = [ctx.walk(i) for i in ops_kb.get("injected", []) if cond_ok(i.get("when"), mods)]
+    # 不依部署標準目錄結構的專案：content.dirs（清單，每項 {path, meaning, rw}）接在後面
+    dirs += [{"path": d.get("path", ""), "meaning": d.get("meaning", ""), "rw": d.get("rw", "")}
+             for d in (content.get("dirs") or []) if isinstance(d, dict)]
     known = kb("known-config")
     default_restart = "否，下次排程執行時生效" if ctx.job_only else "是"
     cfg_content = content.get("config") or {}
@@ -483,6 +486,26 @@ def build_model(facts, content):
     quick = [q for q in quick if q["when"] == "any" or q["when"] in mods]
     for q in quick:
         q.pop("when")
+    # 沒有 deployment.json 的專案（例如自行封裝的 WinSW 服務），系統資料與快速判斷由 content.json 補：
+    # identity：{"欄位名": "值"}，覆寫同名列或新增；值為 null 表示移除該列。
+    # quick：清單（整個取代）或 {"add": [...]}（接在後面），每項 {t, c, why}。
+    id_patch = content.get("identity") or {}
+    if isinstance(id_patch, dict):
+        for label, value in id_patch.items():
+            if label.startswith("_"):
+                continue
+            row = next((r for r in identity if r[0] == label), None)
+            if value is None:
+                identity = [r for r in identity if r[0] != label]
+            elif row:
+                row[1] = value
+            else:
+                identity.append([label, value])
+    q_patch = content.get("quick")
+    if isinstance(q_patch, list):
+        quick = copy.deepcopy(q_patch)
+    elif isinstance(q_patch, dict):
+        quick += copy.deepcopy(q_patch.get("add") or [])
 
     contacts = [
         {"id": "dev", "role": "系統開發負責人", "name": TODO, "how": TODO, "when": "程式錯誤、需要修改程式、故障資料包交給誰"},
